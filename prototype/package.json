@@ -1,0 +1,8 @@
+{
+  "name": "software-factorio",
+  "productName": "Software Factorio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A single-player software factory and data center prototype",
+  "main": "main.cjs"
+}

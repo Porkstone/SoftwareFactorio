@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+  <title>Software Factorio</title>
+  <link rel="stylesheet" href="game.css">
+  <script defer src="simulation.js"></script>
+  <script defer src="world.js"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <div class="brand"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span><div><h1>Software Factorio</h1><span>GROUND OPERATIONS</span></div></div>
+      <div class="telemetry" aria-label="Business metrics">
+        <div><span>Bank</span><strong id="bank">$0</strong></div>
+        <div><span>Last cycle</span><strong id="profit">—</strong></div>
+        <div><span>Availability</span><strong id="availability">—</strong></div>
+      </div>
+      <div class="clock" aria-label="Cycle controls">
+        <button id="pause" data-action="pause" title="Start or pause the billing clock" aria-label="Start billing clock">▶</button>
+        <button id="speed" data-action="speed" title="Change time speed">1×</button>
+        <button class="primary close-cycle" data-action="tick">Close cycle <b>›</b></button>
+      </div>
+    </header>
+    <div class="workspace">
+      <section id="field" aria-label="Construction field">
+        <canvas id="world" aria-label="Construction world. Use W A S D to move and the mouse wheel to zoom."></canvas>
+        <div id="field-label" class="field-label"><span class="state-lamp"></span><span>FOUNDERS YARD</span><small id="coords"></small></div>
+        <nav class="field-actions" aria-label="Game views">
+          <button data-action="map" title="Map (Tab or M)"><span aria-hidden="true">▧</span> Map <kbd>Tab</kbd></button>
+          <button data-action="help" title="Controls and save menu (Esc)"><span aria-hidden="true">?</span> Help</button>
+        </nav>
+        <div class="map-tools" id="map-tools" hidden>
+          <span>Drag to pan · Wheel to zoom · Click to inspect</span>
+          <button data-action="home">Back to player</button>
+        </div>
+        <div id="toast" class="toast" role="status" hidden></div>
+        <div id="cursor-info" class="cursor-info" hidden></div>
+        <div class="toolbar" id="toolbar">
+          <div id="selection-hint">Select equipment to build</div>
+          <div id="hotbar" aria-label="Equipment quickbar"></div>
+          <div class="keys"><span><kbd>WASD</kbd> Move</span><span><kbd>Wheel</kbd> Zoom</span><span><kbd>R</kbd> Rotate</span><span><kbd>Q</kbd> Clear</span><span><kbd>E</kbd> Inventory</span></div>
+        </div>
+      </section>
+      <aside class="console" aria-label="Operations console">
+        <div class="overview">
+          <div class="overview-head"><span>YARD OVERVIEW</span><button data-action="map" title="Open world map">View map <b>↗</b></button></div>
+          <button class="mini-frame" data-action="map" aria-label="Open world map"><canvas id="mini" width="480" height="150"></canvas></button>
+        </div>
+        <nav class="tabs" id="tabs" aria-label="Console sections">
+          <button data-action="tab:ops" aria-selected="true">Operations</button>
+          <button data-action="tab:build" aria-selected="false">Inventory <kbd>E</kbd></button>
+          <button data-action="tab:business" aria-selected="false">Business</button>
+        </nav>
+        <div id="panel" class="panel"></div>
+        <div class="console-foot"><span><i class="state-lamp"></i> LOCAL GAME</span><span id="saved">Autosave</span></div>
+      </aside>
+    </div>
+  </main>
+  <dialog id="help-dialog">
+    <form method="dialog"><button class="dismiss" aria-label="Close controls">×</button></form>
+    <h2>Field manual</h2>
+    <p>Earn a commission, build a connected VPS terminal, then ship software. Close cycles to develop projects and settle your accounts.</p>
+    <dl class="bindings">
+      <div><dt><kbd>W A S D</kbd></dt><dd>Walk or pan the map</dd></div>
+      <div><dt><kbd>Wheel</kbd></dt><dd>Zoom the main view or map</dd></div>
+      <div><dt><kbd>Tab</kbd> / <kbd>M</kbd></dt><dd>Toggle the world map</dd></div>
+      <div><dt><kbd>E</kbd> / <kbd>Pause</kbd></dt><dd>Toggle inventory / billing clock</dd></div>
+      <div><dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Select equipment</dd></div>
+      <div><dt><kbd>Left click</kbd></dt><dd>Build or inspect</dd></div>
+      <div><dt><kbd>Hold right click</kbd></dt><dd>Dismantle for salvage</dd></div>
+      <div><dt><kbd>R</kbd> / <kbd>Shift+R</kbd></dt><dd>Rotate clockwise / counterclockwise</dd></div>
+      <div><dt><kbd>Q</kbd></dt><dd>Clear held equipment or pick the type under the cursor</dd></div>
+      <div><dt><kbd>Alt</kbd> / <kbd>F9</kbd></dt><dd>Toggle labels / center on player and reset zoom</dd></div>
+      <div><dt><kbd>Esc</kbd></dt><dd>Close map or inventory, clear equipment, or open this manual</dd></div>
+    </dl>
+    <div class="dialog-buttons"><button data-action="save">Save now</button><button data-action="reset" class="danger">Start a new game</button></div>
+  </dialog>
+  <dialog id="reset-dialog">
+    <h2>Replace this save?</h2><p>A new game starts at the office with an empty Bank.</p>
+    <form method="dialog" class="dialog-buttons"><button>Keep playing</button><button type="button" class="danger" data-action="confirm-reset">Start new game</button></form>
+  </dialog>
+  <dialog id="win-dialog">
+    <div class="win-mark">✓</div><h2>Data center online</h2>
+    <p>You moved from one workstation to a profitable data center and fulfilled your first hosting contract.</p>
+    <form method="dialog" class="dialog-buttons"><button class="primary">Keep building</button></form>
+  </dialog>
+</body>
+</html>

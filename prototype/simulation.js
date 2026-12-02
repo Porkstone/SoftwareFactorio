@@ -1,0 +1,427 @@
+(function (root) {
+  "use strict";
+
+  const WIDTH = 86, HEIGHT = 62, REACH = 8, LINK = 4;
+  const OFFICE = { id: 0, type: 'office', x: 40, y: 28, rotation: 0 };
+  const START = { x: 40.5, y: 31.5 };
+  const TYPES = {
+    office: { name: 'Starter office', w: 3, h: 2, color: '#d9b66f' },
+    relay: { name: 'Network relay', key: 1, w: 1, h: 1, price: 12, bill: 1, stage: 1, color: '#70d5d1', detail: 'Extend the office network by four tiles.' },
+    studio: { name: 'Dev studio', key: 2, w: 2, h: 2, price: 90, bill: 8, stage: 2, dev: 2, color: '#c0a6f7', detail: '+2 build work each cycle while connected.' },
+    vps: { name: 'VPS terminal', key: 3, w: 2, h: 1, price: 45, bill: 26, stage: 1, cpu: 52, color: '#71c2ef', detail: 'Rent 52 compute. The deposit is paid when placed.' },
+    rack: { name: 'Colocation rack', key: 4, w: 2, h: 1, price: 320, bill: 32, stage: 4, cpu: 145, color: '#a5d180', detail: 'Own 145 compute in rented rack space.' },
+    datacenter: { name: 'Data center', key: 5, w: 3, h: 2, price: 1150, bill: 110, stage: 5, cpu: 320, color: '#f4bc80', detail: '320 compute. Enables external hosting contracts.' },
+    lab: { name: 'Test lab', key: 6, w: 2, h: 1, price: 75, bill: 5, stage: 2, dev: 1, color: '#f4a39c', detail: '+1 build work and reduces losses from incidents.' }
+  };
+  const BUILD = ['relay', 'studio', 'vps', 'rack', 'datacenter', 'lab'];
+  const PRODUCTS = {
+    status: { name: 'Status Board', work: 5, demand: 25, growth: 4, max: 57, price: 2, cpu: 1, detail: 'Lightweight monitoring with a steady stream of customers.' },
+    backup: { name: 'Backup Vault', work: 8, demand: 20, growth: 5, max: 52, price: 3, cpu: 2, detail: 'Higher paying accounts that each need two compute.' },
+    reports: { name: 'Report Runner', work: 10, demand: 17, growth: 6, max: 51, price: 4, cpu: 2, detail: 'Batch reports with higher prices and less predictable demand.' }
+  };
+  const CONTRACTS = {
+    reliability: { name: 'Reliability contract', stage: 3, cpu: 24, pay: 88, cycles: 2, target: 0.90 },
+    hosting: { name: 'First hosting customer', stage: 5, cpu: 72, pay: 242, cycles: 2, target: 0.92 }
+  };
+  const STAGES = [
+    { name: 'First sale', task: 'Complete the starter commission, rent a VPS, and deploy your first product.' },
+    { name: 'Hosted product', task: 'Have customers renew and close a profitable billing cycle.' },
+    { name: 'Software portfolio', task: 'Serve two paying products in a profitable cycle and complete a reliability contract.' },
+    { name: 'Owned servers', task: 'Put owned capacity first and serve more than 52 compute from racks with at least 90% availability.' },
+    { name: 'Data center', task: 'Finish a first hosting contract and run a connected data center profitably for two consecutive cycles.' }
+  ];
+  const EVENTS = {
+    flood: { title: 'Traffic flood', detail: 'Abnormal traffic is consuming available compute.', impact: 'Contract and product capacity may fall.', fix: 'Deploy traffic filters', cost: 24, loss: 27, reduced: 4 },
+    outage: { title: 'VPS provider outage', detail: 'Some rented capacity has gone offline for this cycle.', impact: 'Rental capacity may be cut.', fix: 'Use temporary capacity', cost: 22, loss: 29, reduced: 5, pool: 'vps' },
+    illness: { title: 'Developer on sick leave', detail: 'A teammate is unavailable, with wages still due.', impact: 'Build work may be delayed.', fix: 'Pay for a handoff', cost: 16, loss: 4, reduced: 1, work: true },
+    resignation: { title: 'Developer resignation', detail: 'A teammate will leave at the end of the cycle.', impact: 'Their handoff may interrupt development.', fix: 'Fund a handoff', cost: 18, loss: 5, reduced: 1, work: true },
+    cooling: { title: 'Cooling fault', detail: 'Owned equipment needs a short maintenance window.', impact: 'Some owned capacity may be unavailable.', fix: 'Approve emergency repairs', cost: 36, loss: 54, reduced: 7, pool: 'owned' }
+  };
+  const WAGE = 48, CREDIT_COST = 30, SAVE = 1;
+  const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
+
+  function terrain(x, y) {
+    if (x < 0 || y < 0 || x >= WIDTH || y >= HEIGHT) return 'edge';
+    const westBank = 13 + Math.round(2.5 * Math.sin(y / 7) + 1.5 * Math.cos(y / 4));
+    if (x >= westBank && x < westBank + 5 && !(y >= 27 && y <= 30)) return 'water';
+    if (y >= 27 && y <= 30 && x >= westBank && x < westBank + 5) return 'bridge';
+    if ((y >= 34 && y <= 35 && x >= 17 && x <= 70) || (x >= 60 && x <= 61 && y >= 13 && y <= 50)) return 'road';
+    if ((x >= 35 && x <= 47 && y >= 25 && y <= 33) || (x >= 51 && x <= 58 && y >= 25 && y <= 33) || (x >= 62 && x <= 73 && y >= 36 && y <= 44)) return 'yard';
+    if ((x * 53 + y * 89 + x * y * 13) % 47 === 3 && (x < 31 || x > 70 || y < 21 || y > 46)) return 'rock';
+    return 'grass';
+  }
+
+  function dimensions(type, rotation = 0) {
+    const { w, h } = TYPES[type];
+    return rotation % 2 ? { w: h, h: w } : { w, h };
+  }
+
+  function overlapsPlayer(s, x, y, w, h) {
+    const radius = 0.18;
+    return s.player.x + radius > x && s.player.y + radius > y && s.player.x - radius < x + w && s.player.y - radius < y + h;
+  }
+
+  function objectAt(s, x, y) {
+    return s.buildings.find(b => {
+      const { w, h } = dimensions(b.type, b.rotation);
+      return x >= b.x && y >= b.y && x < b.x + w && y < b.y + h;
+    });
+  }
+
+  function distance(a, b) {
+    const ad = dimensions(a.type, a.rotation), bd = dimensions(b.type, b.rotation);
+    return Math.max(0, a.x - b.x - bd.w + 1, b.x - a.x - ad.w + 1) +
+      Math.max(0, a.y - b.y - bd.h + 1, b.y - a.y - ad.h + 1);
+  }
+
+  function network(s) {
+    const online = new Set([0]), edges = [], sources = [s.buildings[0]];
+    const queued = s.buildings.filter(b => b.type === 'relay');
+    for (let i = 0; i < sources.length; i++) {
+      for (const b of queued) {
+        if (online.has(b.id) || distance(sources[i], b) > LINK) continue;
+        online.add(b.id);
+        edges.push([sources[i], b]);
+        sources.push(b);
+      }
+    }
+    for (const b of s.buildings) {
+      if (online.has(b.id) || b.type === 'relay') continue;
+      const nearest = sources.reduce((best, item) =>
+        distance(item, b) < distance(best, b) ? item : best, sources[0]);
+      if (distance(nearest, b) > LINK) continue;
+      online.add(b.id);
+      edges.push([nearest, b]);
+    }
+    return { online, edges, sources };
+  }
+
+  function create(seed = Date.now() >>> 0) {
+    return { version: SAVE, bank: 0, cycle: 1, stage: 1, complete: false, completed: [],
+      player: { ...START }, buildings: [{ ...OFFICE }], nextId: 1, products: {}, job: null,
+      firstSale: false, staff: 0, credits: 0, ai: false, preferred: 'vps', contract: null,
+      fulfilled: [], founder: 100, rounds: 0, lastPitch: 0, raiseStage: 0, pitch: null, profitRun: 0,
+      dcRun: 0, income: 0, expense: 0, reliability: null, last: null, incident: null,
+      strikes: 0, nextEvent: 7, seed, logs: [{ cycle: 1, text: 'The office is ready. Accept a software commission to earn your first cash.' }]
+    };
+  }
+
+  function log(s, text) {
+    s.logs.unshift({ cycle: s.cycle, text });
+    if (s.logs.length > 22) s.logs.pop();
+  }
+  function ok(message) { return { ok: true, message }; }
+  function fail(message) { return { ok: false, message }; }
+  function random(s) {
+    s.seed = (Math.imul(s.seed, 1664525) + 1013904223) >>> 0;
+    return s.seed / 4294967296;
+  }
+
+  function stageCheck(s) {
+    let unlocked = false;
+    if (s.stage === 1 && Object.values(s.products).some(p => p.status === 'live')) unlocked = true;
+    if (s.stage === 2 && s.last?.renewal && s.last.profit > 0) unlocked = true;
+    if (s.stage === 3 && s.last?.productSales >= 2 && s.last.profit > 0 && s.fulfilled.includes('reliability')) unlocked = true;
+    if (s.stage === 4 && s.preferred === 'owned' && s.last?.rackService > TYPES.vps.cpu && s.last.reliability >= 0.9) unlocked = true;
+    if (s.stage === 5 && s.dcRun >= 2 && s.fulfilled.includes('hosting') && !s.complete) {
+      s.complete = true;
+      s.completed.push(5);
+      log(s, 'Prototype milestone complete: your data center is profitable and has a paying hosting customer.');
+    }
+    if (unlocked) {
+      s.completed.push(s.stage++);
+      log(s, 'Milestone reached: ' + STAGES[s.stage - 1].name + '.');
+    }
+  }
+
+  function placement(s, type, x, y, rotation) {
+    const spec = TYPES[type];
+    if (!BUILD.includes(type) || !Number.isInteger(x) || !Number.isInteger(y)) return fail('Choose a valid building and tile.');
+    if (s.stage < spec.stage) return fail('Reach ' + STAGES[spec.stage - 1].name + ' to unlock this building.');
+    const { w, h } = dimensions(type, rotation);
+    if (Math.hypot(x + w / 2 - s.player.x, y + h / 2 - s.player.y) > REACH) return fail('Walk closer to build here.');
+    if (overlapsPlayer(s, x, y, w, h)) return fail('Move off the building footprint.');
+    for (let dy = y; dy < y + h; dy++) {
+      for (let dx = x; dx < x + w; dx++) {
+        if (!['grass', 'yard'].includes(terrain(dx, dy)) || objectAt(s, dx, dy)) return fail('This footprint needs clear ground.');
+      }
+    }
+    if (s.bank < spec.price) return fail('Need $' + spec.price + ' in the Bank.');
+    if (type === 'datacenter' && s.founder <= 50 && s.profitRun < 2) return fail('Shareholders require two consecutive profitable cycles for this build.');
+    return ok(network(s).sources.some(a => distance(a, { type, x, y, rotation }) <= LINK) ?
+      'Connected to the network.' : 'Out of network range. Add a relay.');
+  }
+
+  function build(s, type, x, y, rotation = 0) {
+    rotation = ((rotation % 4) + 4) % 4;
+    const check = placement(s, type, x, y, rotation);
+    if (!check.ok) return check;
+    const b = { id: s.nextId++, type, x, y, rotation };
+    s.buildings.push(b);
+    s.bank -= TYPES[type].price;
+    log(s, TYPES[type].name + ' placed. ' + check.message);
+    return ok(TYPES[type].name + ' placed.');
+  }
+
+  function remove(s, id) {
+    const b = s.buildings.find(item => item.id === id);
+    if (!b || b.type === 'office') return fail('The starter office stays on site.');
+    const { w, h } = dimensions(b.type, b.rotation);
+    if (Math.hypot(b.x + w / 2 - s.player.x, b.y + h / 2 - s.player.y) > REACH) return fail('Walk closer to dismantle this building.');
+    const refund = Math.floor(TYPES[b.type].price * (b.type === 'vps' ? 0.25 : 0.5));
+    s.buildings = s.buildings.filter(item => item.id !== id);
+    s.bank += refund;
+    log(s, TYPES[b.type].name + ' dismantled for $' + refund + ' salvage.');
+    return ok('Dismantled · +$' + refund);
+  }
+
+  function rotate(s, id, direction) {
+    const b = s.buildings.find(item => item.id === id);
+    if (!b || b.type === 'office') return fail('Select equipment to rotate.');
+    if (Math.hypot(b.x + 0.5 - s.player.x, b.y + 0.5 - s.player.y) > REACH) return fail('Walk closer to rotate this equipment.');
+    const rotation = ((b.rotation + direction) % 4 + 4) % 4;
+    const { w, h } = dimensions(b.type, rotation);
+    if (overlapsPlayer(s, b.x, b.y, w, h)) return fail('Move off the building footprint.');
+    for (let y = b.y; y < b.y + h; y++) {
+      for (let x = b.x; x < b.x + w; x++) {
+        const other = objectAt(s, x, y);
+        if (!['grass', 'yard'].includes(terrain(x, y)) || (other && other.id !== id)) return fail('Rotating requires a clear footprint.');
+      }
+    }
+    b.rotation = rotation;
+    return ok('Equipment rotated.');
+  }
+
+  function stats(s) {
+    const { online } = network(s);
+    const result = { online, vps: 0, rack: 0, dc: 0, dev: 4 + s.staff * 3, bills: s.staff * WAGE, labs: 0 };
+    for (const b of s.buildings) {
+      const t = TYPES[b.type];
+      result.bills += t.bill || 0;
+      if (!online.has(b.id)) continue;
+      if (b.type === 'vps') result.vps += t.cpu;
+      if (b.type === 'rack') result.rack += t.cpu;
+      if (b.type === 'datacenter') result.dc += t.cpu;
+      if (b.type === 'lab') result.labs++;
+      result.dev += t.dev || 0;
+    }
+    result.cpu = result.vps + result.rack + result.dc;
+    return result;
+  }
+
+  function demand(s, id) {
+    const spec = PRODUCTS[id], p = s.products[id];
+    const tier = p.tier || 1;
+    const base = Math.min(spec.max, spec.demand + (s.cycle - p.launchedAt) * spec.growth);
+    return Math.max(1, Math.round(base * [1.25, 1, 0.78][tier - 1]));
+  }
+
+  function commission(s) {
+    if (s.job) return fail('Finish the current development job first.');
+    const first = !s.firstSale;
+    s.job = { kind: 'commission', left: first ? 4 : 5, total: first ? 4 : 5, pay: first ? 120 : 68 };
+    log(s, 'Commission accepted. It earns $' + s.job.pay + ' on delivery.');
+    return ok('Commission queued. Close a billing cycle to work on it.');
+  }
+
+  function startProduct(s, id) {
+    const spec = PRODUCTS[id];
+    if (!spec || s.products[id] || s.job || !s.firstSale || (id !== 'status' && s.stage < 3)) return fail('This project is not available right now.');
+    s.job = { kind: 'product', id, left: spec.work, total: spec.work };
+    s.products[id] = { status: 'building', tier: 2, lastServed: 0 };
+    log(s, spec.name + ' entered development.');
+    return ok('Development queued.');
+  }
+
+  function deploy(s, id) {
+    const p = s.products[id];
+    if (!p || p.status !== 'ready') return fail('Finish development first.');
+    if (stats(s).cpu < PRODUCTS[id].cpu) return fail('Connect a VPS or owned server before deployment.');
+    p.status = 'live'; p.launchedAt = s.cycle;
+    log(s, PRODUCTS[id].name + ' launched to paying customers.');
+    stageCheck(s);
+    return ok('Product deployed.');
+  }
+
+  function price(s, id, tier) {
+    if (s.products[id]?.status !== 'live' || ![1, 2, 3].includes(tier)) return fail('This product is not live.');
+    s.products[id].tier = tier;
+    return ok('Price updated.');
+  }
+
+  function sign(s, id) {
+    const c = CONTRACTS[id];
+    if (!c || s.contract || s.stage < c.stage || s.fulfilled.includes(id)) return fail('This contract is not available.');
+    if ((id === 'hosting' ? stats(s).dc : stats(s).cpu) < c.cpu) return fail('Connect enough eligible compute to take this contract.');
+    s.contract = { id, successes: 0 };
+    log(s, c.name + ' signed. Complete ' + c.cycles + ' consecutive qualifying cycles.');
+    return ok('Contract signed.');
+  }
+
+  function hire(s) {
+    if (s.stage < 2 || s.staff >= 3 || s.bank < stats(s).bills + WAGE) return fail('Keep enough cash to cover the next bills and this developer’s $48 wage.');
+    s.staff++;
+    log(s, 'Developer hired. +3 work and $48 payroll per cycle.');
+    return ok('Developer hired.');
+  }
+
+  function buyCredits(s) {
+    if (s.stage < 2 || s.bank < stats(s).bills + CREDIT_COST) return fail('Keep enough cash for current bills and the $30 AI credit pack.');
+    s.bank -= CREDIT_COST; s.credits += 3; s.ai = true;
+    return ok('Three AI credits loaded.');
+  }
+
+  function makePitch(s) {
+    if (s.pitch || s.stage < 2 || !s.last?.productSales || s.rounds >= 3 || s.stage <= s.raiseStage ||
+      (s.rounds && s.cycle - s.lastPitch < 2)) return fail('Show new customer traction and reach a later milestone since the last round.');
+    const advance = (s.stage - 2) * 95 + Math.max(0, s.last.profit);
+    s.pitch = [
+      { name: 'Patient capital', cash: 220 + advance, share: s.profitRun > 1 ? 16 : 20 },
+      { name: 'Expansion fund', cash: 390 + advance * 2, share: s.profitRun > 1 ? 30 : 36 }
+    ];
+    return ok('Two offers received. Compare the cash and remaining ownership.');
+  }
+
+  function takePitch(s, index) {
+    const offer = s.pitch?.[index];
+    if (!offer) return fail('Request an investment offer first.');
+    s.bank += offer.cash; s.founder *= (100 - offer.share) / 100; s.pitch = null;
+    s.rounds++; s.lastPitch = s.cycle; s.raiseStage = s.stage;
+    log(s, 'Raised $' + offer.cash + '. Founder owns ' + s.founder.toFixed(1) + '%.');
+    return ok('Investment deposited in the Bank.');
+  }
+
+  function resolve(s, mitigate) {
+    if (!s.incident || s.incident.resolution) return fail('There is no open incident.');
+    const spec = EVENTS[s.incident.id];
+    if (mitigate && s.bank < spec.cost) return fail('The Bank cannot cover this response.');
+    if (mitigate) s.bank -= spec.cost;
+    s.incident.resolution = mitigate ? 'mitigated' : 'accepted';
+    log(s, spec.title + (mitigate ? ': mitigation approved for $' + spec.cost + '.' : ': rode out the disruption.'));
+    return ok('Response recorded for this billing cycle.');
+  }
+
+  function incidentEffects(s, cap) {
+    const e = EVENTS[s.incident?.id];
+    if (!e) return cap;
+    const loss = Math.max(0, (s.incident.resolution === 'mitigated' ? e.reduced : e.loss) - cap.labs * 3);
+    if (e.work) cap.dev = Math.max(0, cap.dev - loss);
+    else {
+      let remainder = loss;
+      const pools = e.pool === 'vps' ? ['vps'] : e.pool === 'owned' ? ['rack', 'dc'] : ['vps', 'rack', 'dc'];
+      for (const type of pools) {
+        const cut = Math.min(cap[type], remainder);
+        cap[type] -= cut; remainder -= cut;
+      }
+    }
+    return cap;
+  }
+
+  function closeCycle(s) {
+    const base = stats(s), cap = incidentEffects(s, { ...base });
+    let income = 0, need = 0, servedTotal = 0, rackService = 0, productSales = 0, renewal = false;
+    const rows = [];
+    if (s.job) {
+      if (s.ai && s.credits > 0 && s.job.left > cap.dev) { s.credits--; cap.dev += 3; }
+      s.job.left = Math.max(0, s.job.left - cap.dev);
+      if (s.job.left === 0) {
+        if (s.job.kind === 'commission') {
+          income += s.job.pay; s.firstSale = true;
+          log(s, 'Commission delivered for $' + s.job.pay + '.');
+        } else {
+          s.products[s.job.id].status = 'ready';
+          log(s, PRODUCTS[s.job.id].name + ' is ready to deploy.');
+        }
+        s.job = null;
+      }
+    }
+
+    const pools = s.preferred === 'owned' ? ['rack', 'dc', 'vps'] : ['vps', 'rack', 'dc'];
+    function allocate(amount, order) {
+      let left = amount;
+      for (const type of order) {
+        const count = Math.min(cap[type], left);
+        cap[type] -= count;
+        if (type === 'rack') rackService += count;
+        left -= count;
+      }
+      return amount - left;
+    }
+
+    if (s.contract) {
+      const { id } = s.contract, spec = CONTRACTS[id];
+      const available = allocate(spec.cpu, id === 'hosting' ? ['dc'] : pools);
+      if (available / spec.cpu >= spec.target) {
+        income += spec.pay;
+        s.contract.successes++;
+        rows.push({ name: spec.name, detail: s.contract.successes + '/' + spec.cycles + ' cycles', value: spec.pay });
+        if (s.contract.successes >= spec.cycles) {
+          s.fulfilled.push(id); s.contract = null;
+          log(s, spec.name + ' fulfilled.');
+        }
+      } else {
+        s.contract.successes = 0;
+        rows.push({ name: spec.name, detail: 'Target missed · streak reset', value: 0 });
+        log(s, spec.name + ' missed its service target.');
+      }
+    } else if (s.fulfilled.includes('hosting')) {
+      const spec = CONTRACTS.hosting;
+      const available = allocate(spec.cpu, ['dc']);
+      const pay = available / spec.cpu >= spec.target ? spec.pay : 0;
+      income += pay;
+      rows.push({ name: spec.name, detail: pay ? 'Customer renewed' : 'Target missed', value: pay });
+    }
+
+    for (const [id, p] of Object.entries(s.products)) {
+      if (p.status !== 'live') continue;
+      const spec = PRODUCTS[id], requested = demand(s, id);
+      const remaining = pools.reduce((sum, type) => sum + cap[type], 0);
+      const served = Math.min(requested, Math.floor(remaining / spec.cpu));
+      allocate(served * spec.cpu, pools);
+      need += requested; servedTotal += served;
+      if (served) productSales++;
+      if (served && p.lastServed) renewal = true;
+      const pay = Math.round(served * spec.price * [0.8, 1, 1.32][p.tier - 1]);
+      income += pay;
+      p.lastServed = served;
+      rows.push({ name: spec.name, detail: served + '/' + requested + ' served', value: pay });
+    }
+
+    const incidentCost = s.incident?.resolution === 'mitigated' ? EVENTS[s.incident.id].cost : 0;
+    const expense = base.bills + incidentCost, profit = income - expense;
+    const reliability = need > 0 ? servedTotal / need : null;
+    s.bank += income - base.bills;
+    s.income = income; s.expense = expense; s.reliability = reliability;
+    s.profitRun = profit > 0 ? s.profitRun + 1 : 0;
+    s.dcRun = profit > 0 && base.dc > 0 ? s.dcRun + 1 : 0;
+    s.last = { profit, reliability, rackService, productSales, renewal, need, servedTotal, rows };
+    log(s, 'Cycle settled: ' + (profit >= 0 ? '+' : '−') + '$' + Math.abs(profit) + ' operating balance.');
+    if (s.incident) {
+      if (s.incident.id === 'resignation' && s.staff > 0) {
+        s.staff--;
+        log(s, 'A developer left after the payroll cycle. Their project work was retained.');
+      }
+      s.incident = null; s.nextEvent = s.cycle + 4 + Math.floor(random(s) * 4);
+    }
+    stageCheck(s);
+    s.cycle++;
+    if (s.cycle >= s.nextEvent && s.stage >= 2) {
+      const eligible = ['flood'];
+      if (base.vps > 0) eligible.push('outage');
+      if (s.staff) eligible.push('illness', 'resignation');
+      if (base.rack || base.dc) eligible.push('cooling');
+      const id = eligible[Math.floor(random(s) * eligible.length)];
+      s.incident = { id, resolution: null };
+      s.strikes++;
+      log(s, 'Incident reported: ' + EVENTS[id].title + '.');
+    }
+    return ok('Billing cycle closed.');
+  }
+
+  const api = { WIDTH, HEIGHT, REACH, LINK, TYPES, BUILD, PRODUCTS, CONTRACTS, STAGES, EVENTS,
+    WAGE, CREDIT_COST, SAVE, clamp, terrain, dimensions, objectAt, network, create, stats, demand, placement,
+    build, remove, rotate, commission, startProduct, deploy, price, sign, hire, buyCredits, makePitch, takePitch,
+    resolve, closeCycle, log };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.SoftwareFactorio = api;
+})(globalThis);
