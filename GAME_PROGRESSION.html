@@ -73,9 +73,14 @@
     .example { margin-top: 2rem; padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid var(--line); border-radius: .8rem; }
     .example h3 { font-family: var(--serif); font-size: 1.65rem; font-weight: 400; }
     .example > p { max-width: 74ch; margin-top: .6rem; }
-    .cost-figure { margin: 1.25rem 0; padding: 1.15rem; background: var(--panel); border-radius: .65rem; }
-    .cost-figure figcaption { margin-bottom: .8rem; }
-    .cost-figure figcaption strong { display: block; margin-bottom: .15rem; color: var(--ink); font-size: 1rem; }
+    .chart-figure { margin: 1.25rem 0; padding: 1.15rem; background: var(--panel); border-radius: .65rem; }
+    .chart-figure figcaption { margin-bottom: .8rem; }
+    .chart-figure figcaption strong { display: block; margin-bottom: .15rem; color: var(--ink); font-size: 1rem; }
+    .equity-chart { display: grid; gap: .55rem; }
+    .equity-row { display: grid; grid-template-columns: 8rem minmax(0, 1fr); align-items: center; gap: .25rem .7rem; font-size: .86rem; }
+    .equity-bar { display: flex; overflow: hidden; border-radius: .25rem; color: white; text-align: center; font: 700 .8rem/1.6rem var(--mono); }
+    .founder-share { width: var(--share); background: var(--green); }
+    .outside-share { flex: 1; background: var(--gold); }
     .cost-chart { --label-width: 2.7rem; display: grid; grid-template-columns: var(--label-width) minmax(0, 1fr); gap: .35rem .65rem; align-items: center; }
     .axis { grid-column: 2; display: flex; justify-content: space-between; font: .75rem/1.2 var(--mono); color: var(--muted); }
     .workload { grid-column: 1 / -1; margin-top: .35rem; font-weight: 650; }
@@ -105,6 +110,7 @@
       .wrap { width: calc(100% - 2rem); }
       .loop, .detail-grid, .achievements, .stage { grid-template-columns: 1fr; }
       .stage { gap: .8rem; }
+      .equity-row { grid-template-columns: 1fr; }
       .roadmap { padding: .85rem; }
       .roadmap a { font-size: .81rem; padding-right: .1rem; }
       .roadmap li:not(:last-child)::after { left: 2.1rem; right: .35rem; }
@@ -120,7 +126,7 @@
       .toc { display: none; }
       main > section { padding-block: 1rem; }
       figure, .stage, .achievements div, .review li { break-inside: avoid; }
-      .node, .bar { print-color-adjust: exact; }
+      .node, .bar, .equity-bar { print-color-adjust: exact; }
     }
   </style>
 </head>
@@ -130,7 +136,7 @@
     <div class="hero">
       <div class="hero-copy">
         <h1>Game Progression Plan</h1>
-        <p>Start with a workstation, build software people will pay for, and use the first sale to rent a virtual private server (VPS). Reinvest in developers, paid AI, or more hosting capacity. Keep products running through surprise incidents as the business grows into a global cloud. Use the profits to research, build, and launch a solar-powered data center in space.</p>
+        <p>Start with a workstation, build software people will pay for, and use the first sale to rent a virtual private server (VPS). Reinvest earnings or pitch investors to grow faster. Keep products running through surprise incidents as the business grows into a global cloud. Use that business to fund the research, construction, and launch of a solar-powered data center in space.</p>
       </div>
       <!-- Cover generated with built-in ImageGen. Prompt: Use case: stylized-concept. Create a wide 3:2 landscape editorial cover illustration for the original Software Factorio game design plan. Show the progression from one modest software development desk with a warm glowing monitor in the left foreground, to a short row of server racks in the middle, to a much larger data center campus with cooling equipment and lit windows on the right. Compose these as one coherent small isometric diorama with infrastructure linked by subtle network traces, keeping key details in the central 85 percent for responsive cropping. Handcrafted technical illustration with crisp architectural geometry, charcoal green background, muted teal, warm amber lights, and restrained engraved paper texture. The view should read at thumbnail size. No letters, words, labels, logos, branding, humans, or watermarks. Original art direction. -->
       <figure class="cover">
@@ -144,6 +150,7 @@
       <a href="#developers-and-ai">Developers and AI</a>
       <a href="#incidents">Random incidents</a>
       <a href="#space">Space data centers</a>
+      <a href="#fundraising">Fundraising and IPO</a>
       <a href="#economy">Economy and pacing</a>
       <a href="#achievements">Achievements</a>
       <a href="#review">Decisions for review</a>
@@ -157,7 +164,7 @@
         <li><span class="label" aria-hidden="true">01</span><h3>Pick a market and build a product</h3><p>Customers want a job done, such as processing reports, monitoring storefronts, or storing backups. Projects combine reusable software modules. A reporting tool, for example, needs to collect data, process it, and deliver the result. The player chooses which parts to improve and which to share across products.</p></li>
         <li><span class="label" aria-hidden="true">02</span><h3>Deploy it and earn income</h3><p>Assign each workload to infrastructure. Subscriptions pay each billing cycle, usage fees pay for work delivered, and contracts pay for meeting specified volume or reliability targets. Demand grows as customers adopt the product and is limited by the size of its market. Slow service can lose sales and renewals.</p></li>
         <li><span class="label" aria-hidden="true">03</span><h3>Find the bottleneck</h3><p>If reports are late, the player can speed up the processing module, rent a worker server, or move report generation to a quieter part of the day. Each option changes costs, capacity, or the promise made to customers. The same improvements can benefit multiple products that share a module.</p></li>
-        <li><span class="label" aria-hidden="true">04</span><h3>Automate the routine and reinvest</h3><p>Set rules for adding capacity, moving work, and recovering from failures. Use the surplus to hire developers, buy AI credits, or add infrastructure. Keep some cash and spare capacity for surprises so an incident can interrupt a release without stopping the business.</p></li>
+        <li><span class="label" aria-hidden="true">04</span><h3>Automate the routine and reinvest</h3><p>Set rules for adding capacity, moving work, and recovering from failures. Use the surplus to hire developers, buy AI credits, or add infrastructure. If an expansion needs more cash than the Bank holds, <a href="#fundraising">pitch investors</a> or grow in smaller steps. Keep some cash and spare capacity for surprise incidents.</p></li>
       </ol>
     </section>
 
@@ -186,7 +193,7 @@
           <dl class="milestone"><dt class="label">Milestone</dt><dd>Deliver the commission and use the proceeds to rent a VPS and launch a hosted product.</dd></dl>
         </li>
         <li class="stage" id="stage-2">
-          <div><h3><span aria-hidden="true">02</span>Hosted product</h3><p>Set your price and decide whether to add features, improve performance, or spend cash on a second server. Early <a href="#incidents">random incidents</a> such as traffic spikes teach the cost of spare capacity and the cost of turning demand away.</p><p>As cash builds up in the Bank, <a href="#developers-and-ai">hire a developer or buy AI credits</a> to speed up the next release, or save that money for hosting.</p></div>
+          <div><h3><span aria-hidden="true">02</span>Hosted product</h3><p>Set your price and decide whether to add features, improve performance, or spend cash on a second server. Early <a href="#incidents">random incidents</a> such as traffic spikes teach the cost of spare capacity and the cost of turning demand away.</p><p>As cash builds up in the Bank, <a href="#developers-and-ai">hire a developer or buy AI credits</a> to speed up the next release, or save for hosting. A paying customer gives you enough evidence to make your first pitch to an early investor.</p></div>
           <dl class="milestone"><dt class="label">Milestone</dt><dd>Cover hosting and upkeep from product revenue for a full cycle, with at least one customer renewing.</dd></dl>
         </li>
         <li class="stage" id="stage-3">
@@ -198,7 +205,7 @@
           <dl class="milestone"><dt class="label">Milestone</dt><dd>Migrate a production workload within its reliability target and run it for a full cycle at a lower operating cost for comparable demand.</dd></dl>
         </li>
         <li class="stage" id="stage-5">
-          <div><h3><span aria-hidden="true">05</span>First data center</h3><p>Pick a site based on power cost, network access, and customer location. Open with a few racks and expand in blocks as demand arrives. Manage shared limits such as power, cooling, and network capacity. Sell spare capacity to outside customers or reserve it for growing products.</p></div>
+          <div><h3><span aria-hidden="true">05</span>First data center</h3><p>Pick a site based on power cost, network access, and customer location. Open with a few racks and expand in blocks as demand arrives. Manage shared limits such as power, cooling, and network capacity. Sell spare capacity to outside customers or reserve it for growing products. Signed hosting contracts can strengthen a pitch for capital to build the facility.</p></div>
           <dl class="milestone"><dt class="label">Milestone</dt><dd>Keep the business profitable with the facility running for two consecutive cycles and deliver the first paid hosting contract from it.</dd></dl>
         </li>
         <li class="stage" id="stage-6">
@@ -206,7 +213,7 @@
           <dl class="milestone"><dt class="label">Milestone</dt><dd>Serve paying cloud customers from both regions and meet a premium contract’s reliability target during a failover drill.</dd></dl>
         </li>
         <li class="stage" id="stage-7">
-          <div><h3><span aria-hidden="true">07</span>Hyperscaler</h3><p>Sell capacity by usage or reserve it for customers who commit in advance. Decide how much capacity to sell, hold for your own software, and keep available for failures. Long contracts can fund expansion while limiting capacity available for future sales.</p></div>
+          <div><h3><span aria-hidden="true">07</span>Hyperscaler</h3><p>Sell capacity by usage or reserve it for customers who commit in advance. Decide how much capacity to sell, hold for your own software, and keep available for failures. Long contracts can fund expansion while limiting capacity available for future sales. A company that meets the <a href="#ipo">IPO requirements</a> can raise public capital for another region or an orbital expansion.</p></div>
           <dl class="milestone"><dt class="label">Milestone</dt><dd>Sustain profitable cloud operations across three owned regions for three consecutive cycles while meeting external customer contracts. This unlocks the orbital research program.</dd></dl>
         </li>
         <li class="stage" id="stage-8">
@@ -262,10 +269,37 @@
       <p class="investment-example"><strong>Economics.</strong> Solar generation supplies the power. Research, launches, ground links, and replacement equipment still cost money. Keep a reserve for replacement launches and price orbital contracts to cover it. Because Earth capacity can handle short deadlines and absorb failures, deciding where to place each workload remains a core part of the late game.</p>
     </section>
 
+    <section id="fundraising" aria-labelledby="fundraising-title">
+      <div class="section-head">
+        <h2 id="fundraising-title">Fundraising and IPO</h2>
+        <p>Once a hosted product has a paying customer, the player can seek outside investment to hire a team, buy servers, or build a facility sooner. A successful pitch earns an offer of cash in exchange for a share of the company. Growing with retained earnings remains a viable path through the entire campaign.</p>
+      </div>
+      <div class="detail-grid">
+        <article><h3>Make the pitch</h3><p>Choose how much to raise, what it will buy, and a milestone the money can help the business reach. Match the plan to an investor. An early investor might value subscriber growth, while an infrastructure fund might want signed contracts and a plan to keep the new facility busy. Show how renewals, margins, and prior commitments affect the offer. After closing a round, bring evidence of progress before pitching the next one.</p></article>
+        <article><h3>Compare the terms</h3><p>Each offer shows the cash that will reach the Bank, the implied company value, both sides’ ownership after the round, and any conditions. A large check may require an aggressive expansion deadline or investor approval for major spending outside the agreed plan. The player can accept, counter with a smaller round, pitch a different investor, or wait for stronger sales. Missing a promised milestone makes later offers harder to earn.</p></article>
+        <article><h3>Protect ownership and control</h3><p>Issuing new shares reduces each current owner’s percentage. In the game, each share carries an equal vote. Major decisions such as raising another round, approving a build outside the agreed plan, or going public require more than half the votes. A founder with 50% or less needs support from other shareholders. Support depends on how well the proposal fits their priorities and whether past promises were kept. Separate approval rights can also apply if the player accepted them. The player continues to run everyday operations.</p></article>
+        <article id="ipo"><h3>Choose whether to go public</h3><p>The player can prepare an initial public offering (IPO) after closing at least three private rounds, recording three consecutive profitable billing cycles, and reaching a company market cap <strong>strictly above $1 billion</strong>. Before listing, the game estimates market cap from the latest closed round. Divide the cash raised by the fraction of the company represented by the shares issued in that round.</p><p>Pay the listing costs, secure shareholder approval, and choose how much new equity to sell to public investors. The proceeds go to the Bank and the new shares dilute existing owners. Public reporting adds a recurring cost. Missing published targets can lower the price of later share sales, so raising the same cash can cost more equity.</p></article>
+      </div>
+
+      <article class="example" aria-labelledby="equity-example-title">
+        <h3 id="equity-example-title">Example of how equity adds up across rounds</h3>
+        <p>The founder starts with 100% ownership. The first investor offers 100 credits for 20% of the company after the round. A second offers 200 credits for 25% after that round. Each offer dilutes the ownership that came before it.</p>
+        <figure class="chart-figure">
+          <figcaption><strong>Company ownership after each round</strong>Founder’s share in green, all outside investors’ shares in amber</figcaption>
+          <div class="equity-chart" role="img" aria-label="After round one, the founder owns 80 percent and investors own 20 percent. After round two, the founder owns 60 percent and investors own 40 percent. With the proposed third round, the founder would own 48 percent and investors would own 52 percent.">
+            <div class="equity-row" aria-hidden="true"><span>Round 1 closed</span><div class="equity-bar"><span class="founder-share" style="--share: 80%">80%</span><span class="outside-share">20%</span></div></div>
+            <div class="equity-row" aria-hidden="true"><span>Round 2 closed</span><div class="equity-bar"><span class="founder-share" style="--share: 60%">60%</span><span class="outside-share">40%</span></div></div>
+            <div class="equity-row" aria-hidden="true"><span>Round 3 offer</span><div class="equity-bar"><span class="founder-share" style="--share: 48%">48%</span><span class="outside-share">52%</span></div></div>
+          </div>
+        </figure>
+        <p>A third offer for 20% leaves the founder with 48% and the need for outside votes on major decisions. If a smaller round for 10% still pays for the expansion, the founder can keep 54% and retain a majority.</p>
+      </article>
+    </section>
+
     <section id="economy" aria-labelledby="economy-title">
       <div class="section-head"><h2 id="economy-title">Economy and pacing</h2></div>
       <div class="detail-grid">
-        <article><h3>Revenue and demand</h3><p>Subscriptions reward dependable service, usage fees reward efficient processing, and contracts offer predictable demand in exchange for stricter terms. A low price can bring in more customers and overload a profitable service. A higher price can work when a feature, a faster response, or a stronger reliability promise gives customers a reason to pay. Show the player which of those factors is limiting sales or causing customers to leave.</p></article>
+        <article><h3>Revenue and demand</h3><p>Subscriptions reward dependable service, usage fees reward efficient processing, and contracts offer predictable demand in exchange for stricter terms. A low price can bring in more customers and overload a profitable service. A higher price can work when a feature, a faster response, or a stronger reliability promise gives customers a reason to pay. Show the player which of those factors is limiting sales or causing customers to leave. Record money from investors as financing in the Bank. Operating profit milestones still depend on sales and running costs.</p></article>
         <article><h3>Capacity and costs</h3><p>Rent buys capacity in small increments with a low upfront cost. Colocation exchanges a hardware purchase for lower recurring costs at steady demand. Running a data center adds larger fixed bills and lets the player expand in bulk and sell capacity directly. At each step, the player commits cash before new capacity starts earning. Show expected utilization, projected operating profit, and cash left after a purchase so the player can judge whether to expand now or wait.</p></article>
         <article><h3>Development and operations</h3><p>Features can open up demand, optimization can postpone a hardware purchase, and automation can reduce interruptions. Show projected payroll, the cost of AI credits, and how much Bank cash remains after the next bills so players can weigh faster releases against saving for infrastructure. Overload first slows responses or creates queues, then costs the player work, renewals, or contract credits. Give players time to respond before a failure affects several products at once.</p></article>
         <article><h3>Recovery</h3><p>Keep cash for recovery and compare the cost of preventive measures with likely downtime and contract penalties. When a disruption cuts revenue, players can downsize rentals, pause products, renegotiate expiring commitments, or sell hardware. They can stop buying AI credits at any time and reduce staffing at the end of a paid cycle. Small paid software commissions remain available from the workstation so a player who runs out of cash can rebuild.</p></article>
@@ -274,7 +308,7 @@
       <article class="example" aria-labelledby="example-title">
         <h3 id="example-title">Example of when to buy servers</h3>
         <p>Suppose a VPS supplies 100 units of workload capacity for 30 credits per cycle. Owned servers in rented rack space supply 200 units for the same 30 credits per cycle, after a 120 credit purchase and migration. These illustrative figures assume equivalent service quality and equal software costs.</p>
-        <figure class="cost-figure">
+        <figure class="chart-figure">
           <figcaption><strong>Recurring hosting costs</strong>Credits per billing cycle</figcaption>
           <div class="cost-chart" role="img" aria-label="At 90 workload units, rent and ownership each cost 30 credits per cycle. At 180 units, rent costs 60 credits and ownership costs 30 credits per cycle.">
             <div class="axis" aria-hidden="true"><span>0</span><span>30</span><span>60</span></div>
@@ -348,6 +382,17 @@
         </dl>
       </div>
       <div class="achievement-group">
+        <h3>Fundraising and public markets</h3>
+        <dl class="achievements">
+          <div><dt>First Pitch</dt><dd>Earn your first investment offer by pitching an expansion plan.</dd></div>
+          <div><dt>Better Terms</dt><dd>Turn down an offer that would drop the founder to 50% or less, then fund the same project with a round that leaves the founder with a majority.</dd></div>
+          <div><dt>Promise Kept</dt><dd>Close a round and deliver the milestone agreed with its investors by the deadline.</dd></div>
+          <div><dt>Three Rounds In</dt><dd>Close three private fundraising rounds, each backed by new progress in the business.</dd></div>
+          <div><dt>Opening Bell</dt><dd>Complete an IPO and receive the proceeds in the company’s Bank.</dd></div>
+          <div><dt>Still in Charge</dt><dd>Go public with the founder retaining more than half of the votes.</dd></div>
+        </dl>
+      </div>
+      <div class="achievement-group">
         <h3>Incident response</h3>
         <dl class="achievements">
           <div><dt>Covering the Shift</dt><dd>Reassign a release after its developer falls ill and deliver it by its original deadline.</dd></div>
@@ -385,6 +430,7 @@
         <li><h3>How much does the cloud business take over?</h3><p>Require outside cloud customers for the hyperscaler milestone. Let players choose how much of the fleet to devote to those customers and how much to keep for their own software.</p></li>
         <li><h3>How often should incidents interrupt play?</h3><p>Keep major incidents far enough apart that players can recover and continue building. Tune minor incidents until decisions about backups, handoffs, and spare capacity are worth making.</p></li>
         <li><h3>How large should the first launch be?</h3><p>Size the pilot so a profitable hyperscaler can fund it from a few good cycles. Make larger launches depend on finding customers whose workloads justify the extra cost.</p></li>
+        <li><h3>When is it worth selling equity?</h3><p>Make a good offer large enough to bring an expansion forward. Give a player who keeps full ownership a credible way to build the same project in smaller steps.</p></li>
       </ul>
     </section>
   </main>
