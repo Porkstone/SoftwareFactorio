@@ -5,7 +5,10 @@ const { app, BrowserWindow, Menu } = require('electron');
 app.setName('Software Factorio');
 
 function openGame() {
-  Menu.setApplicationMenu(null);
+  const menu = process.platform === 'darwin'
+    ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'windowMenu' }])
+    : null;
+  Menu.setApplicationMenu(menu);
   const win = new BrowserWindow({
     title: 'Software Factorio',
     width: 1350,

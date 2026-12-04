@@ -9,18 +9,20 @@
   let s = load() || S.create(), net = S.network(s);
   let view = { x: s.player.x, y: s.player.y, zoom: 36 };
   let map = null, opened = 'ops', tool = null, picked = null, rotation = 0, labels = true;
-  let running = false, speed = 1, elapsed = 0, lastTime = performance.now(), nextMini = 0;
+  let running = s.clock?.running ?? true, speed = s.clock?.speed ?? 1, elapsed = s.clock?.elapsed ?? 0;
+  let lastTime = performance.now(), lastClock = lastTime, nextMini = 0;
   let keys = new Set(), pointer = null, mapDrag = null, mining = null, facing = 1;
   let lastHover = '', toastTimer, moved = false, focusPlayer = true;
 
   function load() {
     try {
       const raw = JSON.parse(localStorage.getItem(SAVE_KEY));
-      return raw?.version === S.SAVE && raw.buildings?.[0]?.type === 'office' && raw.player ? raw : null;
+      return S.restore(raw);
     } catch { return null; }
   }
   function save() {
     try {
+      s.clock = { running, speed, elapsed };
       localStorage.setItem(SAVE_KEY, JSON.stringify(s));
       $('saved').textContent = 'Saved · cycle ' + s.cycle;
       moved = false;
@@ -51,50 +53,57 @@
 
   function commit(result, notify = true) {
     if (notify) toast(result.message, result.ok);
-    if (result.ok) { net = S.network(s); refresh(); save(); }
+    if (result.ok) { refresh(); save(); }
   }
 
+  const cycles = n => n + (n === 1 ? ' cycle' : ' cycles');
+  const underway = type => s.buildings.some(b => b.type === type && b.buildLeft > 0);
+  const facilityStatus = b => b.buildLeft ? 'Building · ' + cycles(b.buildLeft) + ' left' :
+    (net.online.has(b.id) ? 'Connected' : 'Offline');
+
   function buildButton(type, label) {
-    return button('equip:' + type, label || 'Select ' + S.TYPES[type].name, 'primary');
+    return button('equip:' + type, (label || 'Select ' + S.TYPES[type].name) + ' · ' + cycles(S.buildCycles(type)), 'primary');
   }
 
   function goalAction(st) {
     if (s.complete) return paragraph('Keep expanding the yard at your own pace.');
     if (s.stage === 1) {
       if (!s.firstSale) {
-        return s.job ? paragraph('The commission is queued. One billing cycle completes it.') + button('tick', 'Work a cycle', 'primary') :
+        return s.job ? paragraph('The commission is queued. One billing cycle completes it.') :
           paragraph('Your office can deliver the job without renting a server.') + button('commission', 'Accept $120 commission', 'primary');
       }
-      if (!st.vps) return paragraph('Place a VPS terminal on an empty tile within four tiles of the office. Green sockets indicate a live connection.') + buildButton('vps', 'Select first VPS · $45');
+      if (!st.vps && !underway('vps')) return paragraph('Place a VPS terminal on an empty tile within four tiles of the office. Green sockets indicate a live connection.') + buildButton('vps', 'Select first VPS · $45');
       const status = s.products.status?.status;
+      if (status === 'ready' && !st.vps) return paragraph('Status Board is ready. Deploy once your VPS is connected.');
       if (status === 'ready') return button('deploy:status', 'Deploy Status Board', 'primary');
-      if (status === 'building') return paragraph('Status Board is in development. Close cycles until it is ready to deploy.') + button('tick', 'Work a cycle', 'primary');
+      if (status === 'building') return paragraph('Status Board is in development. Build work advances automatically. Deploy it when ready.');
       return button('project:status', 'Build Status Board', 'primary');
     }
     if (s.stage === 2) {
-      return paragraph('Close billing cycles to serve customers. A renewal arrives when you serve paying customers in back-to-back cycles.') +
-        button('tick', 'Serve a billing cycle', 'primary');
+      return paragraph('Serving customers. A renewal arrives after two consecutive paying cycles. Manage the next release in Business.') + button('tab:business', 'Manage releases');
     }
     if (s.stage === 3) {
-      if (st.cpu < 104) return paragraph('A second VPS gives your products and reliability contract room to run together.') + buildButton('vps', 'Select second VPS · $45');
+      if (st.cpu < 104 && !underway('vps')) return paragraph('A second VPS gives your products and reliability contract room to run together.') + buildButton('vps', 'Select second VPS · $45');
       const backup = s.products.backup?.status;
       const report = s.products.reports?.status;
       if (backup !== 'live' && report !== 'live') {
         if (backup === 'ready' || report === 'ready') return button('deploy:' + (backup === 'ready' ? 'backup' : 'reports'), 'Deploy second product', 'primary');
-        if (s.job) return paragraph('Close cycles to complete the next product.') + button('tick', 'Work a cycle', 'primary');
+        if (s.job) return paragraph('The development slot is busy. Work advances each billing cycle.');
         return button('project:backup', 'Build Backup Vault', 'primary');
       }
       if (!s.contract && !s.fulfilled.includes('reliability')) return paragraph('Keep enough compute for the contract and at least some customers from each product.') + button('contract:reliability', 'Sign reliability contract', 'primary');
-      return paragraph('Close cycles to serve both products and meet the contract target.') + button('tick', 'Serve a billing cycle', 'primary');
+      return paragraph('Serving both products. Keep the contract supplied for two consecutive cycles.');
     }
     if (s.stage === 4) {
+      if (!st.rack && underway('rack')) return paragraph('The rack is under construction. Rented capacity can serve customers during the build.');
       if (!st.rack) return paragraph('A connected rack costs $320. Raise investment in Business or save product profits.') + actions(buildButton('rack', 'Select rack · $320'), button('tab:business', 'Open Business'));
       if (s.preferred !== 'owned') return button('priority:owned', 'Route traffic to owned racks', 'primary');
-      return paragraph('Keep enough capacity for at least 90% availability. A cycle must serve more than 52 compute from the rack.') + button('tick', 'Settle migration cycle', 'primary');
+      return paragraph('Keep enough capacity for at least 90% availability. A cycle must serve more than 52 compute from the rack.');
     }
+    if (!st.dc && underway('datacenter')) return paragraph('The data center is under construction. Sign your first hosting customer once it is connected.');
     if (!st.dc) return paragraph('A connected data center costs $1,150 and needs a clear 3 × 2 footprint. Use relays to reach larger yards.') + actions(buildButton('datacenter', 'Select data center · $1,150'), button('tab:business', 'Open Business'));
     if (!s.contract && !s.fulfilled.includes('hosting')) return button('contract:hosting', 'Sign first hosting customer', 'primary');
-    return paragraph('Profitable data center cycles: ' + Math.min(s.dcRun, 2) + '/2. Keep customer capacity available.') + button('tick', 'Settle a data center cycle', 'primary');
+    return paragraph('Profitable data center cycles: ' + Math.min(s.dcRun, 2) + '/2. Keep customer capacity available.');
   }
 
   function jobCard() {
@@ -108,7 +117,7 @@
     if (!s.incident) return '';
     const e = S.EVENTS[s.incident.id];
     return '<section class="card alert"><span class="tag">OPEN INCIDENT · THIS CYCLE</span><h3>' + escape(e.title) +
-      '</h3>' + paragraph(e.detail + ' ' + e.impact) + (s.incident.resolution ?
+      '</h3>' + paragraph(e.detail + ' ' + e.impact + ' Respond before the next settlement or absorb the disruption.') + (s.incident.resolution ?
         paragraph(s.incident.resolution === 'mitigated' ? 'Mitigation approved.' : 'Proceeding without extra spending.') :
         actions(button('mitigate', e.fix + ' · ' + dollars(e.cost)), button('absorb', 'Ride it out'))) + '</section>';
   }
@@ -119,15 +128,19 @@
     const goal = '<section class="card goal"><span class="tag">' + (s.complete ? 'MILESTONE COMPLETE' : 'STAGE ' + String(s.stage).padStart(2, '0') + ' / 05') +
       '</span><h2>' + escape(stage.name) + '</h2><div class="milestones" aria-hidden="true">' + bars + '</div>' + paragraph(stage.task) +
       goalAction(st) + '</section>';
+    const sites = s.buildings.filter(b => b.buildLeft);
+    const construction = sites.length ? card('Under construction', sites.map(b =>
+      paragraph(S.TYPES[b.type].name + ' (' + b.x + ', ' + b.y + ') · ' + cycles(b.buildLeft) + ' left')
+    ).join('')) : '';
     const b = s.buildings.find(item => item.id === picked);
-    const inspected = b ? card(S.TYPES[b.type].name, paragraph((net.online.has(b.id) ? 'Connected' : 'Offline') +
-      ' · tile ' + b.x + ', ' + b.y + (b.id ? ' · ' + dollars(S.TYPES[b.type].bill) + '/cycle' : '')) +
+    const inspected = b ? card(S.TYPES[b.type].name, paragraph(facilityStatus(b) +
+      ' · tile ' + b.x + ', ' + b.y + (b.id ? ' · ' + dollars(S.TYPES[b.type].bill) + (b.buildLeft ? '/cycle after completion' : '/cycle') : '')) +
       (b.id ? paragraph('Hold right mouse on this building to dismantle.') : paragraph('This office anchors your network.'))) : '';
     const cycle = card('Cycle ' + String(s.cycle).padStart(2, '0'),
       '<div class="split"><span class="metric">' + st.cpu + ' compute online</span><span class="tag">' + dollars(st.bills) + ' UPCOMING BILLS</span></div>' +
-      (s.last ? paragraph('Last settlement: ' + dollars(s.income) + ' income · ' + dollars(s.expense) + ' costs') : paragraph('The clock starts paused. Close cycles by hand or start the clock above.')));
+      (s.last ? paragraph('Last settlement: ' + dollars(s.income) + ' income · ' + dollars(s.expense) + ' costs') : paragraph('Builds, customer payments and bills settle automatically.')));
     const entries = s.logs.slice(0, 6).map(event => '<li><span class="tag">C' + event.cycle + '</span><span>' + escape(event.text) + '</span></li>').join('');
-    return incident() + goal + jobCard() + inspected + cycle + card('Activity', '<ul class="ledger">' + entries + '</ul>');
+    return incident() + goal + construction + jobCard() + inspected + cycle + card('Activity', '<ul class="ledger">' + entries + '</ul>');
   }
 
   function inventory() {
@@ -135,17 +148,41 @@
       '</div>' + S.BUILD.map(type => {
         const spec = S.TYPES[type], locked = s.stage < spec.stage;
         return '<button class="inventory-item type-' + type + (tool === type ? ' active' : '') + '" data-action="equip:' + type + '"' + (locked ? ' disabled' : '') +
-          '><span class="symbol" aria-hidden="true">' + SYMBOLS[type] + '</span><span><strong>' + escape(spec.name) + '</strong>' + paragraph(locked ?
-            'Unlocks at ' + S.STAGES[spec.stage - 1].name + '.' : spec.detail + ' ' + dollars(spec.bill) + '/cycle.') +
+          '><span class="symbol" aria-hidden="true">' + SYMBOLS[type] + '</span><span><strong>' + escape(spec.name) + '</strong>' + paragraph(cycles(S.buildCycles(type)) + ' to build. ' + (locked ?
+            'Unlocks at ' + S.STAGES[spec.stage - 1].name + '.' : spec.detail + ' ' + dollars(spec.bill) + '/cycle.')) +
           '</span><span class="metric">' + dollars(spec.price) + '</span></button>';
       }).join('');
   }
 
-  function products() {
+  function releaseControls(id, p, st) {
+    const access = S.releaseAccess(s, st);
+    const next = 'v' + (p.release + 1);
+    const building = s.job?.kind === 'update' && s.job.id === id;
+    const current = 'v' + p.release + ' live · ' + (S.supported(s, p) ?
+      '+10% revenue for ' + (S.SUPPORT_WINDOW - s.cycle + p.shippedAt) + ' more billing cycles.' :
+      'Ship an update for +10% revenue for ' + S.SUPPORT_WINDOW + ' cycles.');
+    let release = button('update:' + id, 'Develop ' + next, '', Boolean(s.job));
+    if (p.updateReady) release = button('deploy:' + id, 'Deploy ' + next, 'primary');
+    else if (building) release = paragraph(next + ' in development · ' + s.job.left + ' work remaining');
+    const modes = [['manual', 'Manual'], ['ship', 'Auto-deploy'], ['full', 'Continuous']];
+    const setting = modes.map(([mode, label]) =>
+      button('policy:' + id + ':' + mode, label, p.policy === mode ? 'active-filter' : '', mode !== 'manual' && !access[mode])).join('');
+    let note = '';
+    if (p.policy !== 'manual') {
+      if (!access.ship || st.cpu < S.PRODUCTS[id].cpu) note = 'Delivery waiting for a connected lab and hosting.';
+      else if (p.policy === 'ship') note = 'Start an update by hand. The lab deploys the finished build.';
+      else if (!access.full) note = 'Reconnect a studio to schedule builds. The lab can still deploy finished updates.';
+      else note = 'New build due every ' + S.RELEASE_INTERVAL + ' cycles. Oldest due product gets the next free slot.';
+    }
+    return paragraph(current) + release + '<div class="card-actions" aria-label="Release mode">' + setting + '</div>' + (note ? paragraph(note) : '');
+  }
+
+  function products(st) {
     return Object.entries(S.PRODUCTS).map(([id, spec]) => {
       const p = s.products[id];
       let body = paragraph(spec.detail);
       if (p?.status === 'live') {
+        body += releaseControls(id, p, st);
         body += paragraph(S.demand(s, id) + ' projected customers · ' + spec.cpu + ' compute each');
         body += actions(...['Budget', 'Standard', 'Premium'].map((name, i) =>
           button('price:' + id + ':' + (i + 1), name, p.tier === i + 1 ? 'active-filter' : '')));
@@ -155,6 +192,29 @@
       else body += button('project:' + id, 'Develop · ' + spec.work + ' work', '', Boolean(s.job));
       return card(spec.name, body);
     }).join('');
+  }
+
+  function fundraising() {
+    if (s.stage < 2) return '';
+    const value = S.valuation(s);
+    let summary;
+    if (value.missing) summary = 'Valuation pending · ' + s.profitHistory.length + '/5 completed cycles recorded.';
+    else if (value.preMoney === null) summary = 'Five-cycle operating profit: ' + dollars(value.profit) + '. Investors need a positive total before making an offer.';
+    else summary = 'Current pre-money valuation: ' + dollars(value.preMoney) + ' (' + dollars(value.profit) + ' five-cycle profit × ' + value.multiple + ').';
+    let offers = paragraph('Reach a new milestone and show paying customers to seek another round.') +
+      button('pitch', 'Pitch investors', '', value.preMoney === null);
+    if (s.pitch) {
+      offers = s.pitch.map((o, i) => {
+        const preMoney = o.preMoney ?? o.cash * (100 / o.share - 1);
+        return '<div class="offer">' + paragraph(o.name + ' · ' + dollars(o.cash) + ' for ' + o.share.toFixed(1) +
+          '% equity at a quoted pre-money value of ' + dollars(Math.round(preMoney * 100) / 100) + '. Founder keeps ' +
+          (s.founder * (100 - o.share) / 100).toFixed(1) + '%.') + button('offer:' + i, 'Accept ' + o.name) + '</div>';
+      }).join('') + actions(button('decline', 'Decline both'));
+    }
+    return card('Fundraising', paragraph('Founder ownership: ' + s.founder.toFixed(1) + '% · ' + s.rounds + ' rounds closed') +
+      paragraph(summary) + paragraph('One profitable cycle earns 5×. Each additional profitable cycle adds 2.5×, up to 15×.') +
+      (s.profitHistory.length ? paragraph('Recent profits, oldest first: ' + s.profitHistory.map(dollars).join(' · ')) : '') +
+      offers + (s.founder <= 50 ? paragraph('Shareholder consent: two profitable cycles are required before a data center purchase.') : ''));
   }
 
   function business(st) {
@@ -169,20 +229,18 @@
     const staff = s.stage >= 2 ? card('Team and AI', paragraph(s.staff + ' developers · ' + s.credits + ' AI credits · ' + st.dev + ' base work/cycle') +
       actions(button('hire', 'Hire · $48/cycle', '', s.staff >= 3), button('reduce', 'Release developer', '', !s.staff),
         button('credits', 'Buy AI credits · $30'), button('ai', s.ai ? 'AI enabled' : 'AI paused', s.ai ? 'active-filter' : ''))) : '';
-    const pitch = s.stage >= 2 ? card('Fundraising', paragraph('Founder ownership: ' + s.founder.toFixed(1) + '% · ' + s.rounds + ' rounds closed') +
-      (s.pitch ? s.pitch.map((o, i) => '<div class="offer">' + paragraph(o.name + ' · ' + dollars(o.cash) + ' for ' + o.share + '% equity. Founder keeps ' +
-        (s.founder * (100 - o.share) / 100).toFixed(1) + '%.') + button('offer:' + i, 'Accept ' + o.name) + '</div>').join('') +
-        actions(button('decline', 'Decline both')) :
-        paragraph('Reach a new milestone and show paying customers to seek another round.') + button('pitch', 'Pitch investors')) +
-      (s.founder <= 50 ? paragraph('Shareholder consent: two profitable cycles are required before a data center purchase.') : '')) : '';
     const entries = s.last?.rows.map(row => '<li><span class="tag">' + dollars(row.value) + '</span><span>' + escape(row.name + ' · ' + row.detail) + '</span></li>').join('');
     const ledger = entries ? card('Last settlement', '<ul class="ledger">' + entries + '</ul>') : '';
     return '<div class="selections"><h2>Business</h2>' + paragraph('Manage products, funding, and infrastructure.') + '</div>' +
-      route + products() + contracts + staff + pitch + (s.firstSale ? card('Commission work', paragraph('Earn $68 from a small local commission, useful when cash runs low.') +
+      (s.deployments ? card('Release skills', paragraph(s.deployments + ' versions shipped across your products.') +
+        paragraph('Auto-deploy · ' + S.AUTO_SHIP + ' deployments and a connected test lab.') +
+        paragraph('Continuous delivery · ' + S.AUTO_BUILD + ' deployments, a connected lab and a dev studio.')) : '') +
+      products(st) + route + contracts + staff + fundraising() + (s.firstSale ? card('Commission work', paragraph('Earn $68 from a small local commission, useful when cash runs low.') +
       button('commission', 'Accept commission', '', Boolean(s.job))) : '') + ledger;
   }
 
   function refresh() {
+    net = S.network(s);
     const st = S.stats(s);
     $('bank').textContent = dollars(s.bank); $('bank').classList.toggle('bad', s.bank < 0);
     $('profit').textContent = s.last ? (s.last.profit >= 0 ? '+' : '') + dollars(s.last.profit) : '—';
@@ -199,7 +257,7 @@
         '" title="' + escape(spec.key + ' ' + spec.name + (locked ? ' · locked' : ' · ' + dollars(spec.price))) +
         '"><kbd>' + spec.key + '</kbd><span class="symbol" aria-hidden="true">' + SYMBOLS[type] + '</span></button>';
     }).join('');
-    $('selection-hint').textContent = tool ? S.TYPES[tool].name + ' · ' + dollars(S.TYPES[tool].price) + ' · Left click place · Q clear' : 'Select equipment to build';
+    $('selection-hint').textContent = tool ? S.TYPES[tool].name + ' · ' + dollars(S.TYPES[tool].price) + ' · ' + cycles(S.buildCycles(tool)) + ' · Left click place · Q clear' : 'Select equipment to build';
     const pos = panel.scrollTop;
     panel.innerHTML = opened === 'build' ? inventory() : opened === 'business' ? business(st) : operations(st);
     for (const progress of panel.querySelectorAll('[data-width]')) progress.style.width = progress.dataset.width + '%';
@@ -219,24 +277,35 @@
   }
 
   function clockState() {
-    if (running) $('pause').title = Math.max(0, Math.ceil((DURATION - elapsed) / speed)) + ' seconds to the next settlement';
-    else $('pause').title = 'Start the billing clock';
+    const active = running && !document.querySelector('dialog[open]');
+    $('countdown').textContent = active ? 'Next bill in ' + Math.ceil((DURATION - elapsed) / speed) + 's' : 'Clock paused';
+    $('cycle-progress').value = elapsed;
+    $('pause').title = running ? 'Pause the billing clock' : 'Resume the billing clock';
   }
 
-  function tick() {
-    const wasComplete = s.complete;
-    elapsed = 0;
-    commit(S.closeCycle(s), false);
-    clockState();
-    if (!wasComplete && s.complete) {
-      running = false;
-      refresh();
-      $('win-dialog').showModal();
-    } else if (s.incident && running) {
-      running = false;
-      tab('ops');
-      toast('Clock paused for an incident. Review Operations.');
+  function advanceClock() {
+    const now = performance.now();
+    // Count time while the game is open, without replaying an entire system sleep.
+    const seconds = Math.min(60, (now - lastClock) / 1000);
+    lastClock = now;
+    if (running && !document.querySelector('dialog[open]')) {
+      elapsed += seconds * speed;
+      while (elapsed >= DURATION) {
+        elapsed -= DURATION;
+        const wasComplete = s.complete;
+        S.closeCycle(s);
+        refresh();
+        if (!wasComplete && s.complete) {
+          elapsed %= DURATION;
+          $('win-dialog').showModal();
+          save();
+          break;
+        }
+        save();
+        if (s.incident) toast(S.EVENTS[s.incident.id].title + ' · respond in Operations before settlement.', false);
+      }
     }
+    clockState();
   }
 
   function toggleMap() {
@@ -259,22 +328,23 @@
   function handle(raw) {
     const [action, arg, n] = raw.split(':');
     switch (action) {
-      case 'tick': return tick();
-      case 'pause': running = !running; refresh(); return clockState();
-      case 'speed': speed = speed === 4 ? 1 : speed * 2; refresh(); return clockState();
+      case 'pause': advanceClock(); running = !running; save(); refresh(); return clockState();
+      case 'speed': advanceClock(); speed = speed === 4 ? 1 : speed * 2; save(); refresh(); return clockState();
       case 'tab': return tab(arg);
       case 'equip': return equip(arg);
       case 'map': return toggleMap();
       case 'home': return home();
-      case 'help': running = false; refresh(); return $('help-dialog').showModal();
+      case 'help': advanceClock(); $('help-dialog').showModal(); return clockState();
       case 'save': return toast(save() ? 'Game saved.' : 'Could not save this game.');
       case 'reset': return $('reset-dialog').showModal();
       case 'confirm-reset':
         $('reset-dialog').close(); $('help-dialog').close();
-        s = S.create(); running = false; elapsed = 0; speed = 1; tool = null; picked = null;
+        s = S.create(); lastClock = performance.now(); running = true; elapsed = 0; speed = 1; tool = null; picked = null;
         home(); tab('ops'); return commit({ ok: true, message: 'New yard started.' });
       case 'commission': return commit(S.commission(s));
       case 'project': return commit(S.startProduct(s, arg));
+      case 'update': return commit(S.startUpdate(s, arg));
+      case 'policy': return commit(S.setPolicy(s, arg, n));
       case 'deploy': return commit(S.deploy(s, arg));
       case 'contract': return commit(S.sign(s, arg));
       case 'price': return commit(S.price(s, arg, Number(n)));
@@ -445,10 +515,6 @@
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
     walk(dt);
-    if (running) {
-      elapsed += dt * speed;
-      if (elapsed >= DURATION) tick();
-    }
     if (mining && now >= mining.end) {
       const cell = cursor(), id = mining.id;
       mining = null;
@@ -463,7 +529,7 @@
         validity = S.placement(s, tool, cell.x, cell.y, rotation);
         hover = validity.message;
       } else if (b) {
-        hover = mining?.id === b.id ? 'Dismantling…' : S.TYPES[b.type].name + (net.online.has(b.id) ? ' · connected' : ' · offline');
+        hover = mining?.id === b.id ? 'Dismantling…' : S.TYPES[b.type].name + ' · ' + facilityStatus(b);
       }
     }
     if (lastHover !== hover) {
@@ -475,13 +541,17 @@
     if (now > nextMini) {
       W.minimap(mini, s, canvas, view, net);
       $('coords').textContent = Math.floor(s.player.x) + ' / ' + Math.floor(s.player.y) + ' · C' + s.cycle;
-      clockState();
       nextMini = now + 180;
     }
     requestAnimationFrame(render);
   }
 
-  window.addEventListener('beforeunload', () => { if (moved) save(); });
+  for (const dialog of document.querySelectorAll('dialog')) {
+    dialog.addEventListener('close', () => { lastClock = performance.now(); clockState(); });
+  }
+  window.addEventListener('beforeunload', save);
+  setInterval(advanceClock, 250);
+  clockState();
   setInterval(() => { if (moved) save(); }, 2500);
   refresh();
   requestAnimationFrame(render);

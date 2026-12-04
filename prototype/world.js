@@ -54,7 +54,21 @@
         if (t === 'road' && x === 61 && y % 2 === 0 && (y < 34 || y > 35)) {
           g.fillStyle = '#d0bf795e'; g.fillRect(px + 3, py + 8, 2, 20);
         }
+        if (t === 'bridge') {
+          g.fillStyle = '#5c5749'; g.fillRect(px, py, 2, scale);
+          if (y === 27 || y === 30) {
+            const rail = py + (y === 27 ? 2 : scale - 4);
+            g.fillStyle = '#cec9a8'; g.fillRect(px, rail, scale, 2); g.fillRect(px + 4, rail - 1, 3, 5);
+          }
+        }
         if (t === 'water') {
+          for (const dir of [-1, 1]) {
+            if (S.terrain(x + dir, y) !== 'water') {
+              const bank = px + (dir === 1 ? scale - 5 : 0);
+              g.fillStyle = '#86a78b'; g.fillRect(bank, py, 5, scale);
+              g.fillStyle = '#b4b88f'; g.fillRect(bank + 1, py + n % 10, 2, 12);
+            }
+          }
           g.fillStyle = '#75a7a52d'; g.fillRect(px + 7 + n % 14, py + n % 23, 8, 1);
         }
         if (t === 'rock') {
@@ -84,12 +98,35 @@
     return [b.x + w / 2, b.y + h / 2];
   }
 
-  function facility(g, b, online) {
+  function coolingFan(g, x, y, online, phase) {
+    g.fillStyle = '#283734'; g.fillRect(x - 8, y - 8, 17, 17);
+    g.fillStyle = '#a3aba0'; g.fillRect(x - 7, y - 7, 15, 15);
+    dot(g, x, y, 6.5, '#1b3032');
+    g.save(); g.translate(x, y); g.rotate(online ? phase : 0);
+    for (let blade = 0; blade < 4; blade++) {
+      g.rotate(Math.PI / 2); g.fillStyle = '#7d9590'; g.fillRect(1, -2, 4, 2.5);
+    }
+    g.restore(); dot(g, x, y, 1.8, '#c6d2b7');
+  }
+
+  function facility(g, b, online, time) {
     const { w, h } = S.dimensions(b.type, b.rotation);
     const x = b.x * TILE, y = b.y * TILE, width = w * TILE, height = h * TILE;
     const edge = S.TYPES[b.type].color;
     g.save();
     g.translate(x, y);
+    if (b.buildLeft) {
+      const fraction = 1 - b.buildLeft / S.buildCycles(b.type);
+      g.fillStyle = '#433d32'; g.fillRect(2, 3, width - 4, height - 5);
+      g.strokeStyle = '#b19767'; g.lineWidth = 2;
+      g.strokeRect(5, 6, width - 10, height - 13);
+      g.beginPath(); g.moveTo(6, 7); g.lineTo(width - 6, height - 8);
+      g.moveTo(width - 6, 7); g.lineTo(6, height - 8); g.stroke();
+      g.fillStyle = '#2d302a'; g.fillRect(5, height - 9, width - 10, 5);
+      g.fillStyle = '#f3c476'; g.fillRect(5, height - 9, (width - 10) * fraction, 5);
+      g.restore();
+      return;
+    }
     g.fillStyle = '#14251ac0'; g.fillRect(5, 7, width - 5, height - 4);
     g.fillStyle = '#919e86'; g.fillRect(2, 2, width - 4, height - 4);
     g.fillStyle = '#283a36'; g.fillRect(4, 4, width - 8, height - 8);
@@ -98,30 +135,59 @@
     g.fillStyle = '#152828'; g.fillRect(7, height - 11, width - 14, 5);
 
     if (b.type === 'relay') {
-      g.fillStyle = '#1b2927'; g.fillRect(11, 11, 14, 14);
-      g.fillStyle = edge; g.fillRect(15, 14, 6, 9); g.fillRect(12, 16, 12, 3);
+      // A guyed radio mast casts a narrow shadow over its concrete plinth.
+      g.strokeStyle = '#263b35'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(9, 25); g.lineTo(18, 7); g.lineTo(27, 25); g.stroke();
+      g.fillStyle = '#b5c9bc'; g.fillRect(17, 5, 2, 19); g.fillRect(12, 10, 12, 2);
+      dot(g, 18, 6, 2, online ? '#aef1d5' : '#b08376');
     } else if (['vps', 'rack', 'datacenter'].includes(b.type)) {
       const columns = Math.max(1, Math.floor((width - 20) / 16));
       const rows = Math.max(1, Math.floor((height - 15) / 16));
       for (let row = 0; row < rows; row++) {
         for (let col = 0; col < columns; col++) {
           const cx = 10 + col * 16, cy = 12 + row * 15;
+          if (b.type === 'datacenter' && row === 0 && col % 2 === 0) {
+            coolingFan(g, cx + 6, cy + 7, online, time * 1.7 + col);
+            continue;
+          }
           g.fillStyle = '#1a292b'; g.fillRect(cx, cy, 12, 12);
           g.fillStyle = '#566e69'; g.fillRect(cx + 1, cy + 1, 10, 2);
-          g.fillStyle = online ? edge : '#779087'; g.fillRect(cx + 2, cy + 6, 2, 2);
+          g.fillStyle = online && Math.sin(time * 2 + row + col) > -0.7 ? edge : '#657970'; g.fillRect(cx + 2, cy + 6, 2, 2);
           g.fillStyle = '#91a19a'; g.fillRect(cx + 5, cy + 6, 5, 1); g.fillRect(cx + 5, cy + 8, 5, 1);
         }
       }
     } else {
-      const columns = Math.max(1, Math.floor((width - 21) / 19));
-      for (let col = 0; col < columns; col++) {
-        g.fillStyle = '#263937'; g.fillRect(10 + col * 19, 14, 15, height - 30);
-        g.fillStyle = '#72877c'; g.fillRect(12 + col * 19, 16, 11, 4);
-        g.fillStyle = edge; g.fillRect(14 + col * 19, 23, 7, 3);
+      if (b.type === 'lab') {
+        const vertical = height > width;
+        g.save();
+        if (vertical) { g.translate(width, 0); g.rotate(Math.PI / 2); }
+        g.fillStyle = '#a7ada0'; g.fillRect(12, 18, 45, 3);
+        for (const x of [15, 32, 49]) {
+          g.fillStyle = '#273c3b'; g.fillRect(x, 11, 9, 14);
+          g.fillStyle = online ? '#80c8c0' : '#71837a'; g.fillRect(x + 1, 13, 6, 8);
+          g.fillStyle = '#d9e1c8'; g.fillRect(x + 1, 12, 5, 2);
+        }
+        g.restore();
+      } else {
+        const panes = b.type === 'office' ? 3 : 2;
+        for (let i = 0; i < panes; i++) {
+          const x = 12 + i * 15;
+          g.fillStyle = '#263b3c'; g.fillRect(x, 15, 14, 27);
+          g.fillStyle = b.type === 'office' ? '#648c93' : '#8985a8'; g.fillRect(x + 1, 16, 11, 23);
+          g.fillStyle = '#afccc24f'; g.fillRect(x + 2, 16, 3, 22);
+          g.fillStyle = '#354e4e'; g.fillRect(x + 1, 26, 11, 2);
+        }
+        coolingFan(g, width - 19, 25, online, time * 1.7);
+        g.fillStyle = '#38443c'; g.fillRect(width - 20, 35, 4, 11);
+        g.fillStyle = '#9da48a'; g.fillRect(width - 19, 35, 2, 9);
+        for (let x = 12; x < width - 12; x += 10) {
+          g.fillStyle = online ? '#e1c888' : '#57635b'; g.fillRect(x, height - 10, 6, 3);
+        }
       }
       if (b.type === 'office') {
-        g.fillStyle = edge; g.fillRect(width / 2 - 9, height - 17, 18, 8);
-        g.fillStyle = '#22302a'; g.fillRect(width / 2 - 5, height - 15, 10, 6);
+        g.fillStyle = '#283735'; g.fillRect(width / 2 - 9, height - 17, 18, 12);
+        g.fillStyle = edge; g.fillRect(width / 2 - 11, height - 18, 22, 4);
+        g.fillStyle = '#899283'; g.fillRect(width / 2 - 9, height - 5, 18, 2);
       }
     }
     const socket = [[width - 10, height / 2], [width / 2, height - 9], [6, height / 2], [width / 2, 13]][b.rotation];
@@ -149,18 +215,25 @@
     g.save(); g.translate(ox, oy); g.scale(scale, scale);
     g.imageSmoothingEnabled = false;
     g.drawImage(options.map ? overview : scene, 0, 0, S.WIDTH, S.HEIGHT);
-    const net = options.network;
+    const net = options.network, time = performance.now() / 1000;
     g.lineWidth = options.map ? Math.max(0.14, 0.8 / scale) : 0.05;
     for (const [a, b] of net.edges) {
       const [ax, ay] = center(a), [bx, by] = center(b);
       g.strokeStyle = options.map ? '#bdeaa5a0' : '#b6e4a584';
       g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, ay); g.lineTo(bx, by); g.stroke();
+      if (!options.map) {
+        const dx = bx - ax, dy = by - ay;
+        const travel = (time * 1.6 + b.id) % (Math.abs(dx) + Math.abs(dy));
+        const px = ax + Math.sign(dx) * Math.min(travel, Math.abs(dx));
+        const py = ay + Math.sign(dy) * Math.max(0, travel - Math.abs(dx));
+        g.fillStyle = '#ddf9ac'; g.fillRect(px - .07, py - .07, .14, .14);
+      }
     }
 
     if (options.map) {
       for (const b of s.buildings) {
         const { w: bw, h: bh } = S.dimensions(b.type, b.rotation);
-        g.fillStyle = net.online.has(b.id) ? S.TYPES[b.type].color : '#d48579';
+        g.fillStyle = b.buildLeft ? '#f3c476' : net.online.has(b.id) ? S.TYPES[b.type].color : '#d48579';
         g.fillRect(b.x, b.y, bw, bh);
       }
       const view = options.view;
@@ -169,7 +242,7 @@
       dot(g, s.player.x, s.player.y, Math.max(3.5 / scale, .28), '#f0ffe2');
     } else {
       g.scale(1 / TILE, 1 / TILE);
-      for (const b of s.buildings) facility(g, b, net.online.has(b.id));
+      for (const b of s.buildings) facility(g, b, net.online.has(b.id), time);
       const px = s.player.x * TILE, py = s.player.y * TILE;
       g.fillStyle = '#1b2521a0'; g.fillRect(px - 7, py + 3, 14, 7);
       g.fillStyle = '#25362d'; g.fillRect(px - 5, py + 3, 10, 6);
@@ -205,10 +278,10 @@
       for (const b of s.buildings) {
         const [bx] = center(b), screenX = bx * scale + ox, screenY = b.y * scale + oy - 4;
         if (screenX < 0 || screenX > w || screenY < 0 || screenY > h) continue;
-        const label = b.type === 'office' ? 'OFFICE' : S.TYPES[b.type].name.toUpperCase();
+        const label = b.type === 'office' ? 'OFFICE' : S.TYPES[b.type].name.toUpperCase() + (b.buildLeft ? ' · ' + b.buildLeft + 'c' : '');
         const labelWidth = g.measureText(label).width;
         g.fillStyle = '#172520df'; g.fillRect(screenX - labelWidth / 2 - 3, screenY - 10, labelWidth + 6, 13);
-        g.fillStyle = net.online.has(b.id) ? '#e9f4dd' : '#ffac95'; g.fillText(label, screenX, screenY);
+        g.fillStyle = b.buildLeft ? '#f3c476' : net.online.has(b.id) ? '#e9f4dd' : '#ffac95'; g.fillText(label, screenX, screenY);
       }
     }
   }
@@ -227,7 +300,7 @@
     g.drawImage(overview, ox, oy, S.WIDTH * scale, S.HEIGHT * scale);
     for (const b of s.buildings) {
       const [x, y] = center(b);
-      dot(g, x * scale + ox, y * scale + oy, 2.5, net.online.has(b.id) ? S.TYPES[b.type].color : '#d48579');
+      dot(g, x * scale + ox, y * scale + oy, 2.5, b.buildLeft ? '#f3c476' : net.online.has(b.id) ? S.TYPES[b.type].color : '#d48579');
     }
     const vw = field.clientWidth / view.zoom * scale, vh = field.clientHeight / view.zoom * scale;
     g.strokeStyle = '#edf5d4b0';

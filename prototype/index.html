@@ -20,9 +20,9 @@
         <div><span>Availability</span><strong id="availability">—</strong></div>
       </div>
       <div class="clock" aria-label="Cycle controls">
-        <button id="pause" data-action="pause" title="Start or pause the billing clock" aria-label="Start billing clock">▶</button>
+        <button id="pause" data-action="pause" title="Start or pause the billing clock" aria-label="Pause billing clock">Ⅱ</button>
         <button id="speed" data-action="speed" title="Change time speed">1×</button>
-        <button class="primary close-cycle" data-action="tick">Close cycle <b>›</b></button>
+        <div class="billing-meter"><span id="countdown">Next bill in 28s</span><progress id="cycle-progress" max="28" value="0" aria-label="Billing cycle progress"></progress></div>
       </div>
     </header>
     <div class="workspace">
@@ -63,7 +63,7 @@
   <dialog id="help-dialog">
     <form method="dialog"><button class="dismiss" aria-label="Close controls">×</button></form>
     <h2>Field manual</h2>
-    <p>Earn a commission, build a connected VPS terminal, then ship software. Close cycles to develop projects and settle your accounts.</p>
+    <p>Earn a commission, build a connected VPS terminal, then ship software. The billing clock runs while you play. Use 1×, 2× or 4× speed or pause it. This manual pauses the clock. Manage version updates and unlock automatic releases in Business.</p>
     <dl class="bindings">
       <div><dt><kbd>W A S D</kbd></dt><dd>Walk or pan the map</dd></div>
       <div><dt><kbd>Wheel</kbd></dt><dd>Zoom the main view or map</dd></div>

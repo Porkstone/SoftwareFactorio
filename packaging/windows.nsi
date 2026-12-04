@@ -6,11 +6,11 @@ OutFile "${INSTALLER}"
 InstallDir "$LOCALAPPDATA\Programs\SoftwareFactorio"
 RequestExecutionLevel user
 SetCompressor zlib
-VIProductVersion "0.1.0.0"
+VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "Software Factorio"
-VIAddVersionKey "ProductVersion" "0.1.0"
+VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "FileDescription" "Software Factorio Prototype Setup"
-VIAddVersionKey "FileVersion" "0.1.0"
+VIAddVersionKey "FileVersion" "${VERSION}"
 
 !include "MUI2.nsh"
 !define MUI_ABORTWARNING
@@ -35,7 +35,7 @@ Section "Install"
   CreateShortcut "$DESKTOP\Software Factorio.lnk" "$INSTDIR\Game\SoftwareFactorio.exe"
 
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SoftwareFactorio" "DisplayName" "Software Factorio Prototype"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SoftwareFactorio" "DisplayVersion" "0.1.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SoftwareFactorio" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SoftwareFactorio" "DisplayIcon" "$INSTDIR\Game\SoftwareFactorio.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SoftwareFactorio" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SoftwareFactorio" "UninstallString" '"$INSTDIR\Uninstall.exe"'

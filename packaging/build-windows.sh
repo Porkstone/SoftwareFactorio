@@ -6,7 +6,9 @@ electron_version=45.6.0
 runtime="electron-v$electron_version-win32-x64.zip"
 cache_dir=${SF_ELECTRON_CACHE:-"$repo/.build/electron"}
 compiler=${SF_MAKENSIS:-makensis}
-installer=SoftwareFactorio-Setup-0.1.0-x64.exe
+version=$(sed -nE 's/^[[:space:]]*"version": "([0-9]+\.[0-9]+\.[0-9]+)",?$/\1/p' "$repo/prototype/package.json")
+: "${version:?Missing application version}"
+installer="SoftwareFactorio-Setup-$version-x64.exe"
 output="$repo/dist/$installer"
 
 mkdir -p -- "$cache_dir" "$repo/dist" "$repo/.build"
@@ -35,6 +37,6 @@ rm -f -- "$payload/resources/default_app.asar"
 mkdir -p -- "$payload/resources/app"
 cp -- "$repo/prototype/"{package.json,main.cjs,index.html,game.css,simulation.js,world.js,game.js} "$payload/resources/app/"
 
-"$compiler" "-DINSTALLER=$stage/$installer" "-DPAYLOAD=$payload" "$repo/packaging/windows.nsi"
+"$compiler" "-DVERSION=$version" "-DINSTALLER=$stage/$installer" "-DPAYLOAD=$payload" "$repo/packaging/windows.nsi"
 mv -f -- "$stage/$installer" "$output"
 sha256sum "$output"

@@ -40,7 +40,8 @@ button.danger { color: var(--danger); }
 .bad { color: var(--danger) !important; }
 .clock, .field-actions { display: flex; gap: 5px; align-items: center; white-space: nowrap; }
 .clock button { min-height: 33px; min-width: 35px; }
-.close-cycle b { margin-left: 5px; }
+.billing-meter { display: grid; gap: 4px; width: 122px; padding-left: 7px; color: var(--accent); font: 12px var(--mono); }
+.billing-meter progress { width: 100%; height: 5px; accent-color: var(--accent); }
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) clamp(288px, 27vw, 354px); min-height: 0; }
 #field { position: relative; overflow: hidden; min-width: 0; background: #283f32; }
 #world { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }

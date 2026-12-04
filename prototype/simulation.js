@@ -37,7 +37,9 @@
     resignation: { title: 'Developer resignation', detail: 'A teammate will leave at the end of the cycle.', impact: 'Their handoff may interrupt development.', fix: 'Fund a handoff', cost: 18, loss: 5, reduced: 1, work: true },
     cooling: { title: 'Cooling fault', detail: 'Owned equipment needs a short maintenance window.', impact: 'Some owned capacity may be unavailable.', fix: 'Approve emergency repairs', cost: 36, loss: 54, reduced: 7, pool: 'owned' }
   };
-  const WAGE = 48, CREDIT_COST = 30, SAVE = 1;
+  const WAGE = 48, CREDIT_COST = 30, SAVE = 2;
+  const VALUATION_CYCLES = 5;
+  const AUTO_SHIP = 2, AUTO_BUILD = 4, RELEASE_INTERVAL = 4, SUPPORT_WINDOW = 5;
   const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
 
   function terrain(x, y) {
@@ -54,6 +56,11 @@
   function dimensions(type, rotation = 0) {
     const { w, h } = TYPES[type];
     return rotation % 2 ? { w: h, h: w } : { w, h };
+  }
+
+  function buildCycles(type) {
+    // Add 1.5 cycles per doubling of the purchase price above $20.
+    return Math.max(1, Math.ceil(1.5 * Math.log2(TYPES[type].price / 20)));
   }
 
   function overlapsPlayer(s, x, y, w, h) {
@@ -76,7 +83,7 @@
 
   function network(s) {
     const online = new Set([0]), edges = [], sources = [s.buildings[0]];
-    const queued = s.buildings.filter(b => b.type === 'relay');
+    const queued = s.buildings.filter(b => b.type === 'relay' && !b.buildLeft);
     for (let i = 0; i < sources.length; i++) {
       for (const b of queued) {
         if (online.has(b.id) || distance(sources[i], b) > LINK) continue;
@@ -86,7 +93,7 @@
       }
     }
     for (const b of s.buildings) {
-      if (online.has(b.id) || b.type === 'relay') continue;
+      if (b.buildLeft || online.has(b.id) || b.type === 'relay') continue;
       const nearest = sources.reduce((best, item) =>
         distance(item, b) < distance(best, b) ? item : best, sources[0]);
       if (distance(nearest, b) > LINK) continue;
@@ -99,11 +106,39 @@
   function create(seed = Date.now() >>> 0) {
     return { version: SAVE, bank: 0, cycle: 1, stage: 1, complete: false, completed: [],
       player: { ...START }, buildings: [{ ...OFFICE }], nextId: 1, products: {}, job: null,
-      firstSale: false, staff: 0, credits: 0, ai: false, preferred: 'vps', contract: null,
+      deployments: 0, firstSale: false, staff: 0, credits: 0, ai: false, preferred: 'vps', contract: null,
       fulfilled: [], founder: 100, rounds: 0, lastPitch: 0, raiseStage: 0, pitch: null, profitRun: 0,
-      dcRun: 0, income: 0, expense: 0, reliability: null, last: null, incident: null,
+      dcRun: 0, income: 0, expense: 0, profitHistory: [], reliability: null, last: null, incident: null,
       strikes: 0, nextEvent: 7, seed, logs: [{ cycle: 1, text: 'The office is ready. Accept a software commission to earn your first cash.' }]
     };
+  }
+
+  function restore(s) {
+    if (!s || ![1, SAVE].includes(s.version) || s.buildings?.[0]?.type !== 'office' || !s.player) return null;
+    if (s.version === 1) {
+      s.deployments = 0;
+      for (const p of Object.values(s.products)) {
+        const live = p.status === 'live';
+        Object.assign(p, { release: live ? 1 : 0, shippedAt: p.launchedAt ?? 0, updateReady: false, policy: 'manual' });
+        if (live) s.deployments++;
+      }
+      s.version = SAVE;
+    }
+    if (!Array.isArray(s.profitHistory)) {
+      // Older saves kept the last settlement and a bounded activity log.
+      // Recover only consecutive, known results: missing entries are not zero-profit cycles.
+      s.profitHistory = [];
+      if (s.last) {
+        s.profitHistory.push(s.last.profit);
+        for (let cycle = s.cycle - 2; cycle >= Math.max(1, s.cycle - VALUATION_CYCLES); cycle--) {
+          const entry = s.logs.find(e => e.cycle === cycle && e.text.startsWith('Cycle settled: '));
+          const match = entry?.text.match(/^Cycle settled: ([+−-])\$(\d+) operating balance\.$/);
+          if (!match) break;
+          s.profitHistory.unshift(Number(match[2]) * (match[1] === '+' ? 1 : -1));
+        }
+      }
+    }
+    return s;
   }
 
   function log(s, text) {
@@ -149,18 +184,19 @@
     if (s.bank < spec.price) return fail('Need $' + spec.price + ' in the Bank.');
     if (type === 'datacenter' && s.founder <= 50 && s.profitRun < 2) return fail('Shareholders require two consecutive profitable cycles for this build.');
     return ok(network(s).sources.some(a => distance(a, { type, x, y, rotation }) <= LINK) ?
-      'Connected to the network.' : 'Out of network range. Add a relay.');
+      'Within network range.' : 'Out of network range. Add a relay.');
   }
 
   function build(s, type, x, y, rotation = 0) {
     rotation = ((rotation % 4) + 4) % 4;
     const check = placement(s, type, x, y, rotation);
     if (!check.ok) return check;
-    const b = { id: s.nextId++, type, x, y, rotation };
+    const b = { id: s.nextId++, type, x, y, rotation, buildLeft: buildCycles(type) };
     s.buildings.push(b);
     s.bank -= TYPES[type].price;
-    log(s, TYPES[type].name + ' placed. ' + check.message);
-    return ok(TYPES[type].name + ' placed.');
+    const message = TYPES[type].name + ' construction started. Ready at cycle ' + (s.cycle + b.buildLeft) + '.';
+    log(s, message + ' ' + check.message);
+    return ok(message);
   }
 
   function remove(s, id) {
@@ -194,8 +230,9 @@
 
   function stats(s) {
     const { online } = network(s);
-    const result = { online, vps: 0, rack: 0, dc: 0, dev: 4 + s.staff * 3, bills: s.staff * WAGE, labs: 0 };
+    const result = { online, vps: 0, rack: 0, dc: 0, dev: 4 + s.staff * 3, bills: s.staff * WAGE, labs: 0, studios: 0 };
     for (const b of s.buildings) {
+      if (b.buildLeft) continue;
       const t = TYPES[b.type];
       result.bills += t.bill || 0;
       if (!online.has(b.id)) continue;
@@ -203,6 +240,7 @@
       if (b.type === 'rack') result.rack += t.cpu;
       if (b.type === 'datacenter') result.dc += t.cpu;
       if (b.type === 'lab') result.labs++;
+      if (b.type === 'studio') result.studios++;
       result.dev += t.dev || 0;
     }
     result.cpu = result.vps + result.rack + result.dc;
@@ -221,26 +259,59 @@
     const first = !s.firstSale;
     s.job = { kind: 'commission', left: first ? 4 : 5, total: first ? 4 : 5, pay: first ? 120 : 68 };
     log(s, 'Commission accepted. It earns $' + s.job.pay + ' on delivery.');
-    return ok('Commission queued. Close a billing cycle to work on it.');
+    return ok('Commission accepted. Work progresses on the billing clock.');
   }
 
   function startProduct(s, id) {
     const spec = PRODUCTS[id];
     if (!spec || s.products[id] || s.job || !s.firstSale || (id !== 'status' && s.stage < 3)) return fail('This project is not available right now.');
     s.job = { kind: 'product', id, left: spec.work, total: spec.work };
-    s.products[id] = { status: 'building', tier: 2, lastServed: 0 };
+    s.products[id] = { status: 'building', tier: 2, lastServed: 0, release: 0, shippedAt: 0, updateReady: false, policy: 'manual' };
     log(s, spec.name + ' entered development.');
     return ok('Development queued.');
   }
 
+  function startUpdate(s, id) {
+    const p = s.products[id];
+    if (p?.status !== 'live' || p.updateReady || s.job) return fail('Finish the current build or deploy the waiting release first.');
+    const work = PRODUCTS[id].work;
+    s.job = { kind: 'update', id, left: work, total: work };
+    log(s, PRODUCTS[id].name + ' v' + (p.release + 1) + ' entered development.');
+    return ok('Update started. The live version keeps serving customers.');
+  }
+
   function deploy(s, id) {
     const p = s.products[id];
-    if (!p || p.status !== 'ready') return fail('Finish development first.');
+    if (!p || (p.status !== 'ready' && !p.updateReady)) return fail('Finish development first.');
     if (stats(s).cpu < PRODUCTS[id].cpu) return fail('Connect a VPS or owned server before deployment.');
-    p.status = 'live'; p.launchedAt = s.cycle;
-    log(s, PRODUCTS[id].name + ' launched to paying customers.');
-    stageCheck(s);
-    return ok('Product deployed.');
+    const first = p.status === 'ready';
+    if (first) { p.status = 'live'; p.launchedAt = s.cycle; }
+    p.updateReady = false;
+    p.shippedAt = s.cycle;
+    p.release++;
+    s.deployments++;
+    const message = PRODUCTS[id].name + ' v' + p.release + ' deployed.';
+    log(s, message);
+    if (s.deployments === AUTO_SHIP) log(s, 'Release engineering learned. A connected test lab can deploy finished updates.');
+    if (s.deployments === AUTO_BUILD) log(s, 'Continuous delivery learned. Connect a dev studio and test lab to schedule recurring releases.');
+    if (first) stageCheck(s);
+    return ok(message);
+  }
+
+  function releaseAccess(s, st = stats(s)) {
+    const ship = s.deployments >= AUTO_SHIP && st.labs > 0;
+    return { ship, full: ship && s.deployments >= AUTO_BUILD && st.studios > 0 };
+  }
+
+  function setPolicy(s, id, mode) {
+    const p = s.products[id], access = releaseAccess(s);
+    if (p?.status !== 'live' || !(mode === 'manual' || access[mode] === true)) return fail('Connect the required facilities and earn the release skill first.');
+    p.policy = mode;
+    return ok('Release settings saved.');
+  }
+
+  function supported(s, p) {
+    return p.release >= 2 && s.cycle - p.shippedAt < SUPPORT_WINDOW;
   }
 
   function price(s, id, tier) {
@@ -271,14 +342,27 @@
     return ok('Three AI credits loaded.');
   }
 
+  function valuation(s) {
+    const profits = s.profitHistory;
+    const profit = profits.reduce((sum, amount) => sum + amount, 0);
+    const missing = VALUATION_CYCLES - profits.length;
+    if (missing || profit <= 0) return { profit, missing, multiple: null, preMoney: null };
+    const profitableCycles = profits.filter(amount => amount > 0).length;
+    const multiple = 5 + (profitableCycles - 1) * 2.5;
+    return { profit, missing, multiple, preMoney: profit * multiple };
+  }
+
   function makePitch(s) {
+    const { missing, preMoney } = valuation(s);
+    if (missing) return fail('Investors need five completed billing cycles to value the company.');
+    if (preMoney === null) return fail('Earn a positive total operating profit over the last five cycles to pitch.');
     if (s.pitch || s.stage < 2 || !s.last?.productSales || s.rounds >= 3 || s.stage <= s.raiseStage ||
       (s.rounds && s.cycle - s.lastPitch < 2)) return fail('Show new customer traction and reach a later milestone since the last round.');
     const advance = (s.stage - 2) * 95 + Math.max(0, s.last.profit);
     s.pitch = [
-      { name: 'Patient capital', cash: 220 + advance, share: s.profitRun > 1 ? 16 : 20 },
-      { name: 'Expansion fund', cash: 390 + advance * 2, share: s.profitRun > 1 ? 30 : 36 }
-    ];
+      { name: 'Patient capital', cash: 220 + advance },
+      { name: 'Expansion fund', cash: 390 + advance * 2 }
+    ].map(offer => ({ ...offer, preMoney, share: 100 * offer.cash / (preMoney + offer.cash) }));
     return ok('Two offers received. Compare the cash and remaining ownership.');
   }
 
@@ -319,6 +403,13 @@
 
   function closeCycle(s) {
     const base = stats(s), cap = incidentEffects(s, { ...base });
+    const access = releaseAccess(s, base);
+    if (!s.job && access.full) {
+      const due = Object.entries(s.products).filter(([id, p]) =>
+        p.policy === 'full' && !p.updateReady && base.cpu >= PRODUCTS[id].cpu && s.cycle - p.shippedAt >= RELEASE_INTERVAL);
+      due.sort(([, a], [, b]) => a.shippedAt - b.shippedAt);
+      if (due.length) startUpdate(s, due[0][0]);
+    }
     let income = 0, need = 0, servedTotal = 0, rackService = 0, productSales = 0, renewal = false;
     const rows = [];
     if (s.job) {
@@ -329,10 +420,17 @@
           income += s.job.pay; s.firstSale = true;
           log(s, 'Commission delivered for $' + s.job.pay + '.');
         } else {
-          s.products[s.job.id].status = 'ready';
+          if (s.job.kind === 'update') s.products[s.job.id].updateReady = true;
+          else s.products[s.job.id].status = 'ready';
           log(s, PRODUCTS[s.job.id].name + ' is ready to deploy.');
         }
         s.job = null;
+      }
+    }
+
+    if (access.ship) {
+      for (const [id, p] of Object.entries(s.products)) {
+        if (p.updateReady && p.policy !== 'manual' && base.cpu >= PRODUCTS[id].cpu) deploy(s, id);
       }
     }
 
@@ -381,7 +479,7 @@
       need += requested; servedTotal += served;
       if (served) productSales++;
       if (served && p.lastServed) renewal = true;
-      const pay = Math.round(served * spec.price * [0.8, 1, 1.32][p.tier - 1]);
+      const pay = Math.round(served * spec.price * [0.8, 1, 1.32][p.tier - 1] * (supported(s, p) ? 1.10 : 1));
       income += pay;
       p.lastServed = served;
       rows.push({ name: spec.name, detail: served + '/' + requested + ' served', value: pay });
@@ -392,6 +490,8 @@
     const reliability = need > 0 ? servedTotal / need : null;
     s.bank += income - base.bills;
     s.income = income; s.expense = expense; s.reliability = reliability;
+    s.profitHistory.push(profit);
+    if (s.profitHistory.length > VALUATION_CYCLES) s.profitHistory.shift();
     s.profitRun = profit > 0 ? s.profitRun + 1 : 0;
     s.dcRun = profit > 0 && base.dc > 0 ? s.dcRun + 1 : 0;
     s.last = { profit, reliability, rackService, productSales, renewal, need, servedTotal, rows };
@@ -405,6 +505,12 @@
     }
     stageCheck(s);
     s.cycle++;
+    // Sites finish after settlement. Their first operating bill covers the next cycle.
+    for (const b of s.buildings) {
+      if (!b.buildLeft) continue;
+      b.buildLeft--;
+      if (!b.buildLeft) log(s, TYPES[b.type].name + ' construction finished at ' + b.x + ', ' + b.y + '.');
+    }
     if (s.cycle >= s.nextEvent && s.stage >= 2) {
       const eligible = ['flood'];
       if (base.vps > 0) eligible.push('outage');
@@ -420,8 +526,9 @@
 
   const api = { WIDTH, HEIGHT, REACH, LINK, TYPES, BUILD, PRODUCTS, CONTRACTS, STAGES, EVENTS,
     WAGE, CREDIT_COST, SAVE, clamp, terrain, dimensions, objectAt, network, create, stats, demand, placement,
-    build, remove, rotate, commission, startProduct, deploy, price, sign, hire, buyCredits, makePitch, takePitch,
-    resolve, closeCycle, log };
+    build, buildCycles, remove, rotate, commission, startProduct, deploy, price, sign, hire, buyCredits, makePitch, takePitch,
+    resolve, closeCycle, log, restore, startUpdate, setPolicy, supported, releaseAccess, valuation,
+    AUTO_SHIP, AUTO_BUILD, RELEASE_INTERVAL, SUPPORT_WINDOW };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SoftwareFactorio = api;
 })(globalThis);
