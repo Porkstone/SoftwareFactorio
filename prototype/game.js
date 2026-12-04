@@ -65,8 +65,58 @@
     return button('equip:' + type, (label || 'Select ' + S.TYPES[type].name) + ' · ' + cycles(S.buildCycles(type)), 'primary');
   }
 
+  function cloudConsole(st) {
+    const C = S.Campaign, c = s.campaign, online = C.sites(s, st.online);
+    const order = (action, label, disabled = false) => button('campaign:' + action, label, '', disabled);
+    const regionStatus = C.regions.map(region => region + (online.includes(region) ? ' ●' : ' ○')).join('   ');
+    let body = paragraph(regionStatus) + paragraph('Build a connected data center in each map region. West starts at x0, Central at x35, East at x51. Relays extend your network.') +
+      actions(buildButton('datacenter'), buildButton('relay')) +
+      paragraph(c.standby ? 'Standby routing sells up to 48 usage units per region and protects the premium contract on failover.' :
+        'Local routing sells up to 72 usage units per region. A primary outage interrupts the premium contract.') +
+      order('routing', c.standby ? 'Switch to local routing' : 'Enable standby routing');
+    body += c.reserved ? actions(order('drill', c.drill ? 'Drill scheduled' : 'Run failover drill', c.drill || online.length < 2)) :
+      actions(order('reserve', 'Sign premium reservation', online.length < 2));
+    body += paragraph('The premium customer needs 64 spare units. Usage pays $12/unit and the reservation pays $900 per fleet block per cycle. A missed target costs $160 per block.');
+    if (s.stage >= 7) {
+      body += paragraph(c.fleet.toLocaleString() + ' fleet blocks per region · ' + Math.min(3, c.cloudRun) + '/3 qualifying cycles.') +
+        (c.expansion ? paragraph('New fleet blocks arrive in ' + cycles(c.expansion) + '.') : c.fleet < 10000 ?
+          order('fleet', 'Expand fleet 10× · ' + dollars(12000 * c.fleet), online.length < 3 || s.bank < 12000 * c.fleet) : paragraph('Global fleet at full scale.'));
+    }
+    return card('Regional operations', body);
+  }
+
+  function orbitalConsole() {
+    const C = S.Campaign, c = s.campaign;
+    const research = Object.entries(C.research).map(([id, spec]) => {
+      if (c.tech.includes(id)) return paragraph('✓ ' + spec.name);
+      if (s.job?.kind === 'research' && s.job.id === id) return paragraph(spec.name + ' · ' + s.job.left + ' work remaining');
+      return button('campaign:research:' + id, spec.name + ' · ' + dollars(spec.cost) + ' · ' + spec.work + ' work', '', !!s.job || s.bank < spec.cost);
+    }).join('');
+    let control = '';
+    if (c.mission) control = paragraph(C.missions[c.mission.id].name + ' · ' + cycles(c.mission.left) + ' remaining');
+    else {
+      const choices = !c.tested ? ['test'] : c.hangar ? ['launch', 'survey'] : ['build'];
+      control = choices.map(id => button('campaign:mission:' + id, C.missions[id].name + ' · ' + dollars(C.missions[id].cost) + ' · ' + cycles(C.missions[id].cycles),
+        '', s.bank < C.missions[id].cost || c.tech.length < 4)).join('');
+    }
+    let operations = paragraph('Complete four research projects in the development slot, test a restart through eclipse, then fabricate and launch a module.') +
+      actions(research) + actions(control);
+    if (c.hangar || c.modules) operations += paragraph('The battery payload works through shadow every third cycle. An extra imagery rack earns $900 more in sunlight and carries no battery.');
+    if (c.modules) operations += '<div class="orbital-readout' + (s.cycle % 3 === 0 ? ' shadow' : '') + '">' +
+      '<i class="orbital-satellite" aria-hidden="true"></i><div><strong>' + (s.cycle % 3 === 0 ? 'Eclipse' : 'Sunlight') + '</strong><br>' +
+      c.modules + ' commissioned · charge ' + c.battery + '/' + (2 * (c.modules - c.survey)) + '</div></div>' +
+      paragraph('Replacement reserve ' + dollars(c.reserve) + '.') +
+      paragraph('Each module costs $350 to operate and sets aside $250 per cycle. Replacement equipment ships every six operating cycles.') +
+      (c.customer ? paragraph('Satellite imagery contract active · ' + Math.min(c.orbitRun, 3) + '/3 profitable orbital cycles.') :
+        button('campaign:customer', c.pilot ? 'Sign satellite imagery contract' : 'Internal pilot awaiting first job', '', !c.pilot)) +
+      button('campaign:fallback', c.fallback ? 'Disable Earth backup' : 'Enable Earth backup');
+    return card('Orbital program', operations);
+  }
+
   function goalAction(st) {
-    if (s.complete) return paragraph('Keep expanding the yard at your own pace.');
+    if (s.stage === 8) return paragraph(s.complete ? 'Campaign complete. Expand the fleet or pursue a public listing in Business.' : 'Manage research, launch and contracts in the orbital program below.');
+    if (s.stage === 7) return paragraph('Connect West, Central and East. Keep the premium reservation supplied while all three regions serve usage customers.');
+    if (s.stage === 6) return paragraph(s.campaign.achievements.includes('Second Region') ? 'Enable standby routing, sign the premium reservation and schedule a failover drill.' : 'Connect data centers in two different regions and let both serve usage customers for one billing cycle.');
     if (s.stage === 1) {
       if (!s.firstSale) {
         return s.job ? paragraph('The commission is queued. One billing cycle completes it.') :
@@ -108,7 +158,7 @@
 
   function jobCard() {
     if (!s.job) return '';
-    const name = s.job.kind === 'commission' ? 'Software commission' : S.PRODUCTS[s.job.id].name;
+    const name = s.job.kind === 'commission' ? 'Software commission' : s.job.kind === 'research' ? S.Campaign.research[s.job.id].name : S.PRODUCTS[s.job.id].name;
     return card(name, paragraph(s.job.left + ' build work remaining · ' + S.stats(s).dev + ' work per cycle') +
       '<div class="progress" aria-hidden="true"><div data-width="' + Math.round(100 * (1 - s.job.left / s.job.total)) + '"></div></div>');
   }
@@ -125,7 +175,7 @@
   function operations(st) {
     const bars = S.STAGES.map((_, i) => '<span class="' + (s.completed.includes(i + 1) ? 'done' : s.stage === i + 1 ? 'active' : '') + '"></span>').join('');
     const stage = S.STAGES[s.stage - 1];
-    const goal = '<section class="card goal"><span class="tag">' + (s.complete ? 'MILESTONE COMPLETE' : 'STAGE ' + String(s.stage).padStart(2, '0') + ' / 05') +
+    const goal = '<section class="card goal"><span class="tag">' + (s.complete ? 'MILESTONE COMPLETE' : 'STAGE ' + String(s.stage).padStart(2, '0') + ' / ' + String(S.STAGES.length).padStart(2, '0')) +
       '</span><h2>' + escape(stage.name) + '</h2><div class="milestones" aria-hidden="true">' + bars + '</div>' + paragraph(stage.task) +
       goalAction(st) + '</section>';
     const sites = s.buildings.filter(b => b.buildLeft);
@@ -136,11 +186,16 @@
     const inspected = b ? card(S.TYPES[b.type].name, paragraph(facilityStatus(b) +
       ' · tile ' + b.x + ', ' + b.y + (b.id ? ' · ' + dollars(S.TYPES[b.type].bill) + (b.buildLeft ? '/cycle after completion' : '/cycle') : '')) +
       (b.id ? paragraph('Hold right mouse on this building to dismantle.') : paragraph('This office anchors your network.'))) : '';
+    const c = s.campaign;
+    const cloudBills = s.stage < 6 ? 0 : S.Campaign.sites(s, st.online).length * 95 * c.fleet + 600 * c.modules;
+    const fixedBills = st.bills + cloudBills + (c.listed ? 100000 : 0);
     const cycle = card('Cycle ' + String(s.cycle).padStart(2, '0'),
-      '<div class="split"><span class="metric">' + st.cpu + ' compute online</span><span class="tag">' + dollars(st.bills) + ' UPCOMING BILLS</span></div>' +
+      '<div class="split"><span class="metric">' + st.cpu + ' compute online</span><span class="tag">' + dollars(fixedBills) + ' UPCOMING BILLS</span></div>' +
       (s.last ? paragraph('Last settlement: ' + dollars(s.income) + ' income · ' + dollars(s.expense) + ' costs') : paragraph('Builds, customer payments and bills settle automatically.')));
     const entries = s.logs.slice(0, 6).map(event => '<li><span class="tag">C' + event.cycle + '</span><span>' + escape(event.text) + '</span></li>').join('');
-    return incident() + goal + construction + jobCard() + inspected + cycle + card('Activity', '<ul class="ledger">' + entries + '</ul>');
+    const lateGame = (s.stage === 8 ? orbitalConsole() : '') + (s.stage >= 6 ? cloudConsole(st) : '');
+    const honors = s.campaign.achievements;
+    return incident() + goal + lateGame + (honors.length ? card('Achievements', paragraph(honors.join(' · '))) : '') + construction + jobCard() + inspected + cycle + card('Activity', '<ul class="ledger">' + entries + '</ul>');
   }
 
   function inventory() {
@@ -196,6 +251,7 @@
 
   function fundraising() {
     if (s.stage < 2) return '';
+    if (s.campaign.listed) return card('Public company', paragraph('Founder ownership ' + s.founder.toFixed(1) + '% · public reporting costs $100,000 per cycle.'));
     const value = S.valuation(s);
     let summary;
     if (value.missing) summary = 'Valuation pending · ' + s.profitHistory.length + '/5 completed cycles recorded.';
@@ -214,7 +270,9 @@
     return card('Fundraising', paragraph('Founder ownership: ' + s.founder.toFixed(1) + '% · ' + s.rounds + ' rounds closed') +
       paragraph(summary) + paragraph('One profitable cycle earns 5×. Each additional profitable cycle adds 2.5×, up to 15×.') +
       (s.profitHistory.length ? paragraph('Recent profits, oldest first: ' + s.profitHistory.map(dollars).join(' · ')) : '') +
-      offers + (s.founder <= 50 ? paragraph('Shareholder consent: two profitable cycles are required before a data center purchase.') : ''));
+      offers + (s.stage >= 6 ? paragraph((s.campaign.lastRoundValue ? 'Last round market cap ' + dollars(Math.round(s.campaign.lastRoundValue)) + '.' : 'Close a round to record a market cap.') + ' At hyperscale, doubling the last round valuation opens another pitch.') +
+        paragraph(S.Campaign.ipoReason(s) || 'IPO available. Listing costs $1 million plus $100,000 per cycle for public reporting.') +
+        actions(...['10', '20'].map(share => button('campaign:ipo:' + share, 'IPO · sell ' + share + '%', '', !!S.Campaign.ipoReason(s)))) : '') + (s.founder <= 50 ? paragraph('Shareholder consent: two profitable cycles are required before a data center purchase.') : ''));
   }
 
   function business(st) {
@@ -341,6 +399,7 @@
         $('reset-dialog').close(); $('help-dialog').close();
         s = S.create(); lastClock = performance.now(); running = true; elapsed = 0; speed = 1; tool = null; picked = null;
         home(); tab('ops'); return commit({ ok: true, message: 'New yard started.' });
+      case 'campaign': return commit(S.campaignOrder(s, arg, n));
       case 'commission': return commit(S.commission(s));
       case 'project': return commit(S.startProduct(s, arg));
       case 'update': return commit(S.startUpdate(s, arg));
@@ -527,7 +586,7 @@
       const b = S.objectAt(s, cell.x, cell.y);
       if (tool) {
         validity = S.placement(s, tool, cell.x, cell.y, rotation);
-        hover = validity.message;
+        hover = (tool === 'datacenter' && s.stage >= 6 ? S.Campaign.regionOf(cell.x) + ' region · ' : '') + validity.message;
       } else if (b) {
         hover = mining?.id === b.id ? 'Dismantling…' : S.TYPES[b.type].name + ' · ' + facilityStatus(b);
       }

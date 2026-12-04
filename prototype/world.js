@@ -215,6 +215,13 @@
     g.save(); g.translate(ox, oy); g.scale(scale, scale);
     g.imageSmoothingEnabled = false;
     g.drawImage(options.map ? overview : scene, 0, 0, S.WIDTH, S.HEIGHT);
+    if (options.map && s.stage >= 6) {
+      g.strokeStyle = '#ffce8999'; g.lineWidth = 1 / scale; g.setLineDash([.7, .6]);
+      for (const x of [35, 51]) {
+        g.beginPath(); g.moveTo(x, 0); g.lineTo(x, S.HEIGHT); g.stroke();
+      }
+      g.setLineDash([]);
+    }
     const net = options.network, time = performance.now() / 1000;
     g.lineWidth = options.map ? Math.max(0.14, 0.8 / scale) : 0.05;
     for (const [a, b] of net.edges) {
@@ -266,6 +273,10 @@
 
     if (options.map) {
       g.font = '600 11px monospace'; g.textBaseline = 'middle';
+      if (s.stage >= 6) {
+        g.fillStyle = '#ffe2af'; g.textAlign = 'center';
+        for (const x of [17, 43, 68]) g.fillText(S.Campaign.regionOf(x).toUpperCase(), x * scale + ox, 12 * scale + oy);
+      }
       for (const [x, y, name] of [[41, 24, 'FOUNDERS YARD'], [65, 39, 'EAST INDUSTRIAL PARK'], [15, 21, 'WEST RIVER']]) {
         if (scale < 4 && x !== 41) continue;
         const dx = x * scale + ox, dy = y * scale + oy;

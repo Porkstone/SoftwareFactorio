@@ -1,6 +1,7 @@
 (function (root) {
   "use strict";
 
+  const Campaign = typeof module !== 'undefined' && module.exports ? require('./campaign.js') : root.SoftwareCampaign;
   const WIDTH = 86, HEIGHT = 62, REACH = 8, LINK = 4;
   const OFFICE = { id: 0, type: 'office', x: 40, y: 28, rotation: 0 };
   const START = { x: 40.5, y: 31.5 };
@@ -28,16 +29,22 @@
     { name: 'Hosted product', task: 'Have customers renew and close a profitable billing cycle.' },
     { name: 'Software portfolio', task: 'Serve two paying products in a profitable cycle and complete a reliability contract.' },
     { name: 'Owned servers', task: 'Put owned capacity first and serve more than 52 compute from racks with at least 90% availability.' },
-    { name: 'Data center', task: 'Finish a first hosting contract and run a connected data center profitably for two consecutive cycles.' }
+    { name: 'Data center', task: 'Finish a first hosting contract and run a connected data center profitably for two consecutive cycles.' },
+    { name: 'Regional cloud', task: 'Serve two regions, then meet the premium reservation during a planned failover drill.' },
+    { name: 'Hyperscaler', task: 'Serve usage customers in three owned regions and fulfill the premium reservation profitably for three consecutive cycles.' },
+    { name: 'Space data centers', task: 'Deliver a paid orbital contract during three consecutive cycles of positive orbital earnings after costs and replacement savings.' }
   ];
   const EVENTS = {
+    regional: { title: 'Regional ingress outage', detail: 'The primary cloud region cannot receive external traffic.', impact: 'Standby routes can protect the reservation.', fix: 'Restore regional ingress', cost: 140, loss: 0, reduced: 0 },
+    window: { title: 'Missed launch window', detail: 'The launch provider has deferred this cycle’s flight work.', impact: 'Wait one cycle or buy a priority window.', fix: 'Book priority slot', cost: 900, loss: 0, reduced: 0 },
+    link: { title: 'Orbital downlink outage', detail: 'Orbital results cannot reach the ground station this cycle.', impact: 'Earth backup can cover the customer with 32 spare ground units.', fix: 'Lease alternate downlink', cost: 650, loss: 0, reduced: 0 },
     flood: { title: 'Traffic flood', detail: 'Abnormal traffic is consuming available compute.', impact: 'Contract and product capacity may fall.', fix: 'Deploy traffic filters', cost: 24, loss: 27, reduced: 4 },
     outage: { title: 'VPS provider outage', detail: 'Some rented capacity has gone offline for this cycle.', impact: 'Rental capacity may be cut.', fix: 'Use temporary capacity', cost: 22, loss: 29, reduced: 5, pool: 'vps' },
     illness: { title: 'Developer on sick leave', detail: 'A teammate is unavailable, with wages still due.', impact: 'Build work may be delayed.', fix: 'Pay for a handoff', cost: 16, loss: 4, reduced: 1, work: true },
     resignation: { title: 'Developer resignation', detail: 'A teammate will leave at the end of the cycle.', impact: 'Their handoff may interrupt development.', fix: 'Fund a handoff', cost: 18, loss: 5, reduced: 1, work: true },
     cooling: { title: 'Cooling fault', detail: 'Owned equipment needs a short maintenance window.', impact: 'Some owned capacity may be unavailable.', fix: 'Approve emergency repairs', cost: 36, loss: 54, reduced: 7, pool: 'owned' }
   };
-  const WAGE = 48, CREDIT_COST = 30, SAVE = 2;
+  const WAGE = 48, CREDIT_COST = 30, SAVE = 3;
   const VALUATION_CYCLES = 5;
   const AUTO_SHIP = 2, AUTO_BUILD = 4, RELEASE_INTERVAL = 4, SUPPORT_WINDOW = 5;
   const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
@@ -104,7 +111,7 @@
   }
 
   function create(seed = Date.now() >>> 0) {
-    return { version: SAVE, bank: 0, cycle: 1, stage: 1, complete: false, completed: [],
+    return { version: SAVE, campaign: Campaign.create(), bank: 0, cycle: 1, stage: 1, complete: false, completed: [],
       player: { ...START }, buildings: [{ ...OFFICE }], nextId: 1, products: {}, job: null,
       deployments: 0, firstSale: false, staff: 0, credits: 0, ai: false, preferred: 'vps', contract: null,
       fulfilled: [], founder: 100, rounds: 0, lastPitch: 0, raiseStage: 0, pitch: null, profitRun: 0,
@@ -114,7 +121,7 @@
   }
 
   function restore(s) {
-    if (!s || ![1, SAVE].includes(s.version) || s.buildings?.[0]?.type !== 'office' || !s.player) return null;
+    if (!s || ![1, 2, SAVE].includes(s.version) || s.buildings?.[0]?.type !== 'office' || !s.player) return null;
     if (s.version === 1) {
       s.deployments = 0;
       for (const p of Object.values(s.products)) {
@@ -122,6 +129,10 @@
         Object.assign(p, { release: live ? 1 : 0, shippedAt: p.launchedAt ?? 0, updateReady: false, policy: 'manual' });
         if (live) s.deployments++;
       }
+    }
+    if (s.version < SAVE) {
+      s.campaign = Campaign.create();
+      if (s.complete && s.stage === 5) { s.complete = false; s.stage = 6; }
       s.version = SAVE;
     }
     if (!Array.isArray(s.profitHistory)) {
@@ -158,10 +169,16 @@
     if (s.stage === 2 && s.last?.renewal && s.last.profit > 0) unlocked = true;
     if (s.stage === 3 && s.last?.productSales >= 2 && s.last.profit > 0 && s.fulfilled.includes('reliability')) unlocked = true;
     if (s.stage === 4 && s.preferred === 'owned' && s.last?.rackService > TYPES.vps.cpu && s.last.reliability >= 0.9) unlocked = true;
-    if (s.stage === 5 && s.dcRun >= 2 && s.fulfilled.includes('hosting') && !s.complete) {
-      s.complete = true;
-      s.completed.push(5);
-      log(s, 'Prototype milestone complete: your data center is profitable and has a paying hosting customer.');
+    const c = s.campaign;
+    if (s.stage === 5 && s.dcRun >= 2 && s.fulfilled.includes('hosting')) unlocked = true;
+    if (s.stage === 6 && c.achievements.includes('Practice Run')) unlocked = true;
+    if (s.stage === 7 && c.cloudRun >= 3) {
+      unlocked = true; Campaign.award(c, 'Hyperscaler');
+    }
+    if (s.stage === 8 && !s.complete && c.orbitRun >= 3 && c.paidRun >= c.orbitRun - 2) {
+      s.complete = true; s.completed.push(8);
+      Campaign.award(c, 'Orbital Operator');
+      log(s, 'Campaign complete. The orbital fleet covers operations and replacement savings.');
     }
     if (unlocked) {
       s.completed.push(s.stage++);
@@ -356,13 +373,15 @@
     const { missing, preMoney } = valuation(s);
     if (missing) return fail('Investors need five completed billing cycles to value the company.');
     if (preMoney === null) return fail('Earn a positive total operating profit over the last five cycles to pitch.');
-    if (s.pitch || s.stage < 2 || !s.last?.productSales || s.rounds >= 3 || s.stage <= s.raiseStage ||
+    const growthRound = s.stage >= 7 && preMoney >= 2 * Math.max(1, s.campaign.lastRoundValue);
+    if (s.pitch || s.campaign.listed || s.stage < 2 || !s.last?.productSales || (s.stage <= s.raiseStage && !growthRound) ||
       (s.rounds && s.cycle - s.lastPitch < 2)) return fail('Show new customer traction and reach a later milestone since the last round.');
     const advance = (s.stage - 2) * 95 + Math.max(0, s.last.profit);
     s.pitch = [
       { name: 'Patient capital', cash: 220 + advance },
       { name: 'Expansion fund', cash: 390 + advance * 2 }
     ].map(offer => ({ ...offer, preMoney, share: 100 * offer.cash / (preMoney + offer.cash) }));
+    Campaign.award(s.campaign, 'First Pitch');
     return ok('Two offers received. Compare the cash and remaining ownership.');
   }
 
@@ -370,6 +389,8 @@
     const offer = s.pitch?.[index];
     if (!offer) return fail('Request an investment offer first.');
     s.bank += offer.cash; s.founder *= (100 - offer.share) / 100; s.pitch = null;
+    s.campaign.lastRoundValue = offer.preMoney === undefined ? offer.cash * 100 / offer.share : offer.preMoney + offer.cash;
+    if (s.rounds === 2) Campaign.award(s.campaign, 'Three Rounds In');
     s.rounds++; s.lastPitch = s.cycle; s.raiseStage = s.stage;
     log(s, 'Raised $' + offer.cash + '. Founder owns ' + s.founder.toFixed(1) + '%.');
     return ok('Investment deposited in the Bank.');
@@ -419,6 +440,9 @@
         if (s.job.kind === 'commission') {
           income += s.job.pay; s.firstSale = true;
           log(s, 'Commission delivered for $' + s.job.pay + '.');
+        } else if (s.job.kind === 'research') {
+          s.campaign.tech.push(s.job.id);
+          log(s, Campaign.research[s.job.id].name + ' research completed.');
         } else {
           if (s.job.kind === 'update') s.products[s.job.id].updateReady = true;
           else s.products[s.job.id].status = 'ready';
@@ -485,10 +509,12 @@
       rows.push({ name: spec.name, detail: served + '/' + requested + ' served', value: pay });
     }
 
+    const expansion = s.stage >= 6 ? Campaign.settle(s, base, cap.dc, rows) : { income: 0, bills: 0, threeRegions: false };
+    income += expansion.income;
     const incidentCost = s.incident?.resolution === 'mitigated' ? EVENTS[s.incident.id].cost : 0;
-    const expense = base.bills + incidentCost, profit = income - expense;
+    const expense = base.bills + expansion.bills + incidentCost, profit = income - expense;
     const reliability = need > 0 ? servedTotal / need : null;
-    s.bank += income - base.bills;
+    s.bank += income - base.bills - expansion.bills;
     s.income = income; s.expense = expense; s.reliability = reliability;
     s.profitHistory.push(profit);
     if (s.profitHistory.length > VALUATION_CYCLES) s.profitHistory.shift();
@@ -496,6 +522,11 @@
     s.dcRun = profit > 0 && base.dc > 0 ? s.dcRun + 1 : 0;
     s.last = { profit, reliability, rackService, productSales, renewal, need, servedTotal, rows };
     log(s, 'Cycle settled: ' + (profit >= 0 ? '+' : '−') + '$' + Math.abs(profit) + ' operating balance.');
+    if (s.stage >= 6) {
+      if (productSales && expansion.threeRegions) Campaign.award(s.campaign, 'A Place for Everyone');
+      s.campaign.cloudRun = expansion.threeRegions && profit > 0 ? s.campaign.cloudRun + 1 : 0;
+      Campaign.advance(s);
+    }
     if (s.incident) {
       if (s.incident.id === 'resignation' && s.staff > 0) {
         s.staff--;
@@ -516,6 +547,9 @@
       if (base.vps > 0) eligible.push('outage');
       if (s.staff) eligible.push('illness', 'resignation');
       if (base.rack || base.dc) eligible.push('cooling');
+      if (s.stage >= 6 && Campaign.sites(s, base.online).length >= 2) eligible.push('regional');
+      if (s.campaign.modules) eligible.push('link');
+      if (['launch', 'survey'].includes(s.campaign.mission?.id)) eligible.push('window');
       const id = eligible[Math.floor(random(s) * eligible.length)];
       s.incident = { id, resolution: null };
       s.strikes++;
@@ -524,7 +558,13 @@
     return ok('Billing cycle closed.');
   }
 
-  const api = { WIDTH, HEIGHT, REACH, LINK, TYPES, BUILD, PRODUCTS, CONTRACTS, STAGES, EVENTS,
+  function campaignOrder(s, action, arg) {
+    const result = Campaign.order(s, action, arg, stats(s));
+    if (result.ok) log(s, result.message);
+    return result;
+  }
+
+  const api = { Campaign, campaignOrder, WIDTH, HEIGHT, REACH, LINK, TYPES, BUILD, PRODUCTS, CONTRACTS, STAGES, EVENTS,
     WAGE, CREDIT_COST, SAVE, clamp, terrain, dimensions, objectAt, network, create, stats, demand, placement,
     build, buildCycles, remove, rotate, commission, startProduct, deploy, price, sign, hire, buyCredits, makePitch, takePitch,
     resolve, closeCycle, log, restore, startUpdate, setPolicy, supported, releaseAccess, valuation,

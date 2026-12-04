@@ -1,7 +1,7 @@
 Unicode true
 ManifestDPIAware true
 Name "Software Factorio"
-Caption "Software Factorio Prototype Setup"
+Caption "Software Factorio Setup"
 OutFile "${INSTALLER}"
 InstallDir "$LOCALAPPDATA\Programs\SoftwareFactorio"
 RequestExecutionLevel user
@@ -9,7 +9,7 @@ SetCompressor zlib
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "Software Factorio"
 VIAddVersionKey "ProductVersion" "${VERSION}"
-VIAddVersionKey "FileDescription" "Software Factorio Prototype Setup"
+VIAddVersionKey "FileDescription" "Software Factorio Setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
 
 !include "MUI2.nsh"
@@ -34,7 +34,7 @@ Section "Install"
   CreateShortcut "$SMPROGRAMS\Software Factorio\Software Factorio.lnk" "$INSTDIR\Game\SoftwareFactorio.exe"
   CreateShortcut "$DESKTOP\Software Factorio.lnk" "$INSTDIR\Game\SoftwareFactorio.exe"
 
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SoftwareFactorio" "DisplayName" "Software Factorio Prototype"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SoftwareFactorio" "DisplayName" "Software Factorio"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SoftwareFactorio" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SoftwareFactorio" "DisplayIcon" "$INSTDIR\Game\SoftwareFactorio.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SoftwareFactorio" "InstallLocation" "$INSTDIR"

@@ -131,3 +131,8 @@ dialog p { color: var(--mute); margin: 0 0 15px; }
   .keys { display: none; }
   .cursor-info { bottom: 88px; }
 }
+
+.orbital-readout { display: flex; align-items: center; gap: 14px; margin: 9px 0; padding: 12px; border: 1px solid #48616a; border-radius: 5px; background: linear-gradient(120deg, #314855, #17282f); font: 11px/1.55 var(--mono); color: #d9e9eb; }
+.orbital-readout.shadow { background: linear-gradient(120deg, #262b43, #131a27); }
+.orbital-satellite { flex: 0 0 43px; height: 15px; position: relative; transform: rotate(-14deg); background: repeating-linear-gradient(90deg, #437a97 0 5px, #9bbbc4 5px 6px); border: 1px solid #bfd7d8; }
+.orbital-satellite::after { content: ""; position: absolute; width: 9px; height: 19px; top: -4px; left: 15px; border: 1px solid #d6ddcf; background: linear-gradient(90deg, #79878b, #d6d1bc); }
