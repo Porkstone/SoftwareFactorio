@@ -140,6 +140,24 @@
       g.beginPath(); g.moveTo(9, 25); g.lineTo(18, 7); g.lineTo(27, 25); g.stroke();
       g.fillStyle = '#b5c9bc'; g.fillRect(17, 5, 2, 19); g.fillRect(12, 10, 12, 2);
       dot(g, 18, 6, 2, online ? '#aef1d5' : '#b08376');
+    } else if (b.type === 'solar') {
+      for (const px of [11, 36]) for (const py of [15, 36]) {
+        g.fillStyle = '#b6bcc2'; g.fillRect(px, py, 23, 18);
+        g.fillStyle = online ? '#437fa2' : '#52676e'; g.fillRect(px + 1, py + 1, 21, 16);
+        g.fillStyle = '#95b9ca'; g.fillRect(px + 11, py + 1, 1, 16); g.fillRect(px + 1, py + 8, 21, 1);
+      }
+    } else if (b.type === 'nuclear') {
+      for (const px of [24, 47]) {
+        dot(g, px, 37, 12, '#b5b7a7'); dot(g, px, 33, 8, '#77897e'); dot(g, px, 33, 5, '#344642');
+      }
+    } else if (b.type === 'gas' || b.type === 'coal') {
+      g.fillStyle = '#2e3634'; g.fillRect(10, 34, 35, 16);
+      if (b.type === 'gas') coolingFan(g, 24, 42, online, time);
+      else { dot(g, 20, 43, 6, '#181f22'); dot(g, 28, 40, 6, '#282e30'); }
+      for (const px of [40, 51]) {
+        g.fillStyle = edge; g.fillRect(px, 17, 7, 29);
+        g.fillStyle = '#435350'; g.fillRect(px, 17, 7, 4); g.fillRect(px, 25, 7, 3);
+      }
     } else if (['vps', 'rack', 'datacenter'].includes(b.type)) {
       const columns = Math.max(1, Math.floor((width - 20) / 16));
       const rows = Math.max(1, Math.floor((height - 15) / 16));
@@ -226,9 +244,9 @@
     g.lineWidth = options.map ? Math.max(0.14, 0.8 / scale) : 0.05;
     for (const [a, b] of net.edges) {
       const [ax, ay] = center(a), [bx, by] = center(b);
-      g.strokeStyle = options.map ? '#bdeaa5a0' : '#b6e4a584';
+      g.strokeStyle = net.grid.unpowered.has(b.id) ? '#cc9c7270' : options.map ? '#bdeaa5a0' : '#b6e4a584';
       g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, ay); g.lineTo(bx, by); g.stroke();
-      if (!options.map) {
+      if (!options.map && net.online.has(b.id)) {
         const dx = bx - ax, dy = by - ay;
         const travel = (time * 1.6 + b.id) % (Math.abs(dx) + Math.abs(dy));
         const px = ax + Math.sign(dx) * Math.min(travel, Math.abs(dx));
@@ -289,7 +307,7 @@
       for (const b of s.buildings) {
         const [bx] = center(b), screenX = bx * scale + ox, screenY = b.y * scale + oy - 4;
         if (screenX < 0 || screenX > w || screenY < 0 || screenY > h) continue;
-        const label = b.type === 'office' ? 'OFFICE' : S.TYPES[b.type].name.toUpperCase() + (b.buildLeft ? ' · ' + b.buildLeft + 'c' : '');
+        const label = b.type === 'office' ? 'OFFICE' : S.TYPES[b.type].name.toUpperCase() + (b.buildLeft ? ' · ' + b.buildLeft + 'c' : net.grid.unpowered.has(b.id) ? ' · NO POWER' : '');
         const labelWidth = g.measureText(label).width;
         g.fillStyle = '#172520df'; g.fillRect(screenX - labelWidth / 2 - 3, screenY - 10, labelWidth + 6, 13);
         g.fillStyle = b.buildLeft ? '#f3c476' : net.online.has(b.id) ? '#e9f4dd' : '#ffac95'; g.fillText(label, screenX, screenY);

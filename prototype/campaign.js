@@ -118,8 +118,9 @@
       premium = c.reserved && (!failed || backup) && usable.length > 0 && headroom >= 64;
       const reservedLoad = premium ? 64 : 0;
       let delivered = 0;
+      const localDemand = Math.round((c.standby ? 48 : 72) * base.reputation / 100);
       for (const [i] of usable.entries()) {
-        const local = Math.min(c.standby ? 48 : 72, Math.max(0, headroom - (i === 0 ? reservedLoad : 0)));
+        const local = Math.min(localDemand, Math.max(0, headroom - (i === 0 ? reservedLoad : 0)));
         if (local > 0) servedRegions++;
         delivered += local;
       }

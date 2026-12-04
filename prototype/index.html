@@ -14,7 +14,7 @@
 <body>
   <main class="app">
     <header class="top">
-      <div class="brand"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span><div><h1>Software Factorio</h1><span>GROUND OPERATIONS</span></div></div>
+      <div class="brand"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span><div><h1>Software Factorio</h1><span id="company-label"></span></div></div>
       <div class="telemetry" aria-label="Business metrics">
         <div><span>Bank</span><strong id="bank">$0</strong></div>
         <div><span>Last cycle</span><strong id="profit">—</strong></div>
@@ -61,6 +61,20 @@
       </aside>
     </div>
   </main>
+  <dialog id="company-dialog" aria-labelledby="company-heading">
+    <form id="company-form">
+      <h2 id="company-heading">Name your company</h2>
+      <p>Enter your own name or pick a suggestion to edit.</p>
+      <label for="company-name">Company name</label>
+      <input id="company-name" required maxlength="48" autocomplete="off" autofocus>
+      <div id="name-suggestions" class="dialog-buttons" role="group" aria-label="Suggested names">
+        <button type="button">Copper Finch Software</button>
+        <button type="button">Northline Systems</button>
+        <button type="button">Daybreak Compute</button>
+      </div>
+      <button class="primary" type="submit">Use this name</button>
+    </form>
+  </dialog>
   <dialog id="help-dialog">
     <form method="dialog"><button class="dismiss" aria-label="Close controls">×</button></form>
     <h2>Field manual</h2>
@@ -70,7 +84,7 @@
       <div><dt><kbd>Wheel</kbd></dt><dd>Zoom the main view or map</dd></div>
       <div><dt><kbd>Tab</kbd> / <kbd>M</kbd></dt><dd>Toggle the world map</dd></div>
       <div><dt><kbd>E</kbd> / <kbd>Pause</kbd></dt><dd>Toggle inventory / billing clock</dd></div>
-      <div><dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Select equipment</dd></div>
+      <div><dt><kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd></dt><dd>Select equipment</dd></div>
       <div><dt><kbd>Left click</kbd></dt><dd>Build or inspect</dd></div>
       <div><dt><kbd>Hold right click</kbd></dt><dd>Dismantle for salvage</dd></div>
       <div><dt><kbd>R</kbd> / <kbd>Shift+R</kbd></dt><dd>Rotate clockwise / counterclockwise</dd></div>

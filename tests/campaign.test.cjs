@@ -12,6 +12,7 @@ function regionalSave() {
   for (const [type, x] of [['relay', 37], ['datacenter', 33], ['datacenter', 43], ['relay', 46], ['relay', 50], ['datacenter', 52]]) {
     s.buildings.push({ id: s.nextId++, type, x, y: 28, rotation: 0 });
   }
+  for (const x of [40, 44]) s.buildings.push({ id: s.nextId++, type: 'solar', x, y: 26, rotation: 0 });
   return S.restore(s);
 }
 

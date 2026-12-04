@@ -4,13 +4,13 @@ A single-player software factory game. Build sellable products, decide how to fu
 
 ## Play on Windows
 
-Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.5.0/SoftwareFactorio-Setup-0.5.0-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
+Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.6.1/SoftwareFactorio-Setup-0.6.1-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
 
 The Windows installer is unsigned. Windows may show a publisher prompt.
 
 ## Play on an M1 MacBook Air
 
-On an Apple Silicon Mac running macOS Ventura 13 or later, build the Mac ZIP as described below, then double-click **SoftwareFactorio-0.5.0-macOS-arm64.zip** in dist. Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
+On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.6.1/SoftwareFactorio-0.6.1-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
 
 This prototype is ad-hoc signed. If macOS asks for approval because Apple has not notarized it, try opening the app once, then choose **System Settings → Privacy & Security → Open Anyway**. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
 
@@ -18,7 +18,7 @@ On the built-in trackpad, scroll with two fingers to zoom and click to place equ
 
 ## First five minutes
 
-1. Select **Accept $120 commission** in Operations. The clock is already running. The first bill delivers your commission.
+1. Name your company to start the clock. You can type a name or edit one of the suggestions. Select **Accept $120 commission** in Operations. The first bill delivers your commission.
 2. Press **3** and left-click a clear tile near the office to place your first VPS terminal. Construction takes two billing cycles. A green socket marks a completed connection. Press **Q** to clear the equipment from your cursor.
 3. Start **Status Board**, let the build finish, then deploy v1. Customers pay each billing cycle while you build.
 4. Follow the Operations milestone and open **Business** to manage products, sign contracts, hire a developer, buy AI credits, or pitch investors.
@@ -41,6 +41,19 @@ Pay the purchase price when placing equipment. Each site reserves its footprint 
 | Dev studio | $90 | 4 |
 | Colocation rack | $320 | 6 |
 | Data center | $1,150 | 9 |
+
+### Electricity and reputation
+
+The utility grid powers the oldest data center in your yard. For each additional data center, finish one power station within reach of the office network. Stations can serve any region. If supply falls, the oldest connected expansion sites get power first. An unpowered site still pays upkeep and provides zero compute or regional service. This rule also applies when loading an existing yard.
+
+| Power station | Build price | Upkeep per cycle | Reputation cost while online |
+| --- | ---: | ---: | ---: |
+| Coal | $600 | $85 | 15 |
+| Gas | $950 | $45 | 8 |
+| Nuclear | $1,800 | $22 | 3 |
+| Solar | $2,600 | $10 | 0 |
+
+Reputation starts at 100. Each online station’s penalty reduces subscription demand and regional usage demand by that many percentage points. Removing or disconnecting a station removes its penalty and its power supply. Existing contract terms stay fixed. Operations shows current power capacity, shortages and reputation.
 
 ### From manual releases to continuous delivery
 
@@ -75,7 +88,7 @@ Growth, release work, salaries, and incident effects settle once per cycle. A pr
 | Pause | Start or pause the billing clock |
 | Left click, on the world map | Inspect that location in the main view |
 | Left drag, on the world map | Pan without moving the player |
-| 1–6 | Select equipment from the quickbar |
+| 1–9, 0 | Select equipment from the quickbar |
 | Left click, in the main view | Place selected equipment or inspect a building |
 | Hold right click | Dismantle nearby equipment |
 | R / Shift+R | Rotate clockwise / counterclockwise |

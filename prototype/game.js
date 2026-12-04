@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const canvas = $('world'), panel = $('panel'), mini = $('mini');
   const SAVE_KEY = 'software-factorio-prototype-v1';
-  const SYMBOLS = { relay: '✛', studio: '⌘', vps: '▤', rack: '▥', datacenter: '▦', lab: '◇' };
+  const SYMBOLS = { relay: '✛', studio: '⌘', vps: '▤', rack: '▥', datacenter: '▦', lab: '◇', coal: '▰', gas: '♨', nuclear: '☢', solar: '☀' };
   const DURATION = 28;
   let s = load() || S.create(), net = S.network(s);
   let view = { x: s.player.x, y: s.player.y, zoom: 36 };
@@ -59,10 +59,28 @@
   const cycles = n => n + (n === 1 ? ' cycle' : ' cycles');
   const underway = type => s.buildings.some(b => b.type === type && b.buildLeft > 0);
   const facilityStatus = b => b.buildLeft ? 'Building · ' + cycles(b.buildLeft) + ' left' :
-    (net.online.has(b.id) ? 'Connected' : 'Offline');
+    (net.grid.unpowered.has(b.id) ? 'Awaiting power station' : net.online.has(b.id) ? 'Connected' : 'Offline');
 
   function buildButton(type, label) {
     return button('equip:' + type, (label || 'Select ' + S.TYPES[type].name) + ' · ' + cycles(S.buildCycles(type)), 'primary');
+  }
+
+  function powerCard() {
+    const grid = net.grid;
+    if (s.stage < 5 || !grid.centers) return '';
+    const shortage = grid.centers - 1 - grid.stations;
+    const building = s.buildings.filter(b => b.buildLeft && S.STATIONS.includes(b.type)).length;
+    const detail = paragraph('Utility grid: 1 center · connected stations: ' + grid.stations + (building ? ' · stations under construction: ' + building : '') + ' · planned and built centers: ' + grid.centers) +
+      paragraph('Business reputation: ' + grid.reputation + '/100. Reputation determines the share of normal subscription and regional usage demand.');
+    return card(shortage > 0 ? 'Power shortfall · ' + shortage + (shortage === 1 ? ' center' : ' centers') : 'Electric grid', detail +
+      paragraph('The utility powers your first data center. Each additional center needs one completed station on the office network, anywhere in the yard.') +
+      button('tab:build', 'Compare power stations'), shortage > 0 ? 'alert' : '');
+  }
+
+  function equipmentDetail(type) {
+    const spec = S.TYPES[type];
+    if (!S.STATIONS.includes(type)) return spec.detail;
+    return 'Powers one additional data center. ' + (spec.reputationCost ? '−' + spec.reputationCost + ' business reputation while online.' : 'No reputation penalty.');
   }
 
   function cloudConsole(st) {
@@ -195,7 +213,7 @@
     const entries = s.logs.slice(0, 6).map(event => '<li><span class="tag">C' + event.cycle + '</span><span>' + escape(event.text) + '</span></li>').join('');
     const lateGame = (s.stage === 8 ? orbitalConsole() : '') + (s.stage >= 6 ? cloudConsole(st) : '');
     const honors = s.campaign.achievements;
-    return incident() + goal + lateGame + (honors.length ? card('Achievements', paragraph(honors.join(' · '))) : '') + construction + jobCard() + inspected + cycle + card('Activity', '<ul class="ledger">' + entries + '</ul>');
+    return incident() + powerCard() + goal + lateGame + (honors.length ? card('Achievements', paragraph(honors.join(' · '))) : '') + construction + jobCard() + inspected + cycle + card('Activity', '<ul class="ledger">' + entries + '</ul>');
   }
 
   function inventory() {
@@ -204,7 +222,7 @@
         const spec = S.TYPES[type], locked = s.stage < spec.stage;
         return '<button class="inventory-item type-' + type + (tool === type ? ' active' : '') + '" data-action="equip:' + type + '"' + (locked ? ' disabled' : '') +
           '><span class="symbol" aria-hidden="true">' + SYMBOLS[type] + '</span><span><strong>' + escape(spec.name) + '</strong>' + paragraph(cycles(S.buildCycles(type)) + ' to build. ' + (locked ?
-            'Unlocks at ' + S.STAGES[spec.stage - 1].name + '.' : spec.detail + ' ' + dollars(spec.bill) + '/cycle.')) +
+            'Unlocks at ' + S.STAGES[spec.stage - 1].name + '.' : equipmentDetail(type) + ' ' + dollars(spec.bill) + '/cycle.')) +
           '</span><span class="metric">' + dollars(spec.price) + '</span></button>';
       }).join('');
   }
@@ -300,6 +318,8 @@
   function refresh() {
     net = S.network(s);
     const st = S.stats(s);
+    $('company-label').textContent = s.companyName;
+    $('company-label').title = s.companyName;
     $('bank').textContent = dollars(s.bank); $('bank').classList.toggle('bad', s.bank < 0);
     $('profit').textContent = s.last ? (s.last.profit >= 0 ? '+' : '') + dollars(s.last.profit) : '—';
     $('profit').classList.toggle('bad', Boolean(s.last && s.last.profit < 0));
@@ -308,14 +328,14 @@
     $('pause').setAttribute('aria-label', running ? 'Pause billing clock' : 'Start billing clock');
     $('speed').textContent = speed + '×';
     for (const tab of $('tabs').querySelectorAll('button')) tab.setAttribute('aria-selected', tab.dataset.action === 'tab:' + opened);
-    $('hotbar').innerHTML = S.BUILD.map(type => {
+    $('hotbar').innerHTML = S.BUILD.filter(type => !S.STATIONS.includes(type) || s.stage >= S.TYPES[type].stage).map(type => {
       const spec = S.TYPES[type], locked = s.stage < spec.stage;
       return '<button class="slot type-' + type + (locked ? ' locked' : '') + (tool === type ? ' active' : '') +
         '" data-action="equip:' + type + '" aria-pressed="' + (tool === type) + '" aria-label="' + escape(spec.name) +
         '" title="' + escape(spec.key + ' ' + spec.name + (locked ? ' · locked' : ' · ' + dollars(spec.price))) +
         '"><kbd>' + spec.key + '</kbd><span class="symbol" aria-hidden="true">' + SYMBOLS[type] + '</span></button>';
     }).join('');
-    $('selection-hint').textContent = tool ? S.TYPES[tool].name + ' · ' + dollars(S.TYPES[tool].price) + ' · ' + cycles(S.buildCycles(tool)) + ' · Left click place · Q clear' : 'Select equipment to build';
+    $('selection-hint').textContent = tool ? S.TYPES[tool].name + ' · ' + dollars(S.TYPES[tool].price) + (S.STATIONS.includes(tool) ? ' · ' + (S.TYPES[tool].reputationCost ? '−' + S.TYPES[tool].reputationCost + ' reputation' : 'Reputation neutral') : '') + ' · ' + cycles(S.buildCycles(tool)) + ' · Left click place · Q clear' : 'Select equipment to build';
     const pos = panel.scrollTop;
     panel.innerHTML = opened === 'build' ? inventory() : opened === 'business' ? business(st) : operations(st);
     for (const progress of panel.querySelectorAll('[data-width]')) progress.style.width = progress.dataset.width + '%';
@@ -398,7 +418,7 @@
       case 'confirm-reset':
         $('reset-dialog').close(); $('help-dialog').close();
         s = S.create(); lastClock = performance.now(); running = true; elapsed = 0; speed = 1; tool = null; picked = null;
-        home(); tab('ops'); return commit({ ok: true, message: 'New yard started.' });
+        home(); tab('ops'); requestCompanyName(); return save();
       case 'campaign': return commit(S.campaignOrder(s, arg, n));
       case 'commission': return commit(S.commission(s));
       case 'project': return commit(S.startProduct(s, arg));
@@ -511,7 +531,7 @@
     }
     if (event.repeat) return;
     if (event.code.startsWith('Digit')) {
-      const type = S.BUILD[Number(event.code.slice(5)) - 1];
+      const type = S.BUILD.find(id => S.TYPES[id].key === Number(event.code.slice(5)));
       if (type) { event.preventDefault(); equip(type); }
       return;
     }
@@ -605,10 +625,41 @@
     requestAnimationFrame(render);
   }
 
+  const companyInput = $('company-name');
+  function requestCompanyName() {
+    companyInput.value = '';
+    companyInput.setCustomValidity('');
+    $('company-dialog').showModal();
+    clockState();
+  }
+  $('company-dialog').addEventListener('cancel', event => event.preventDefault());
+  companyInput.addEventListener('input', () => companyInput.setCustomValidity(''));
+  $('name-suggestions').addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    companyInput.value = button.textContent;
+    companyInput.setCustomValidity('');
+    companyInput.focus();
+  });
+  $('company-form').addEventListener('submit', event => {
+    event.preventDefault();
+    const name = companyInput.value.trim();
+    if (!name) {
+      companyInput.setCustomValidity('Enter a company name or choose a suggestion.');
+      companyInput.reportValidity();
+      return;
+    }
+    s.companyName = name;
+    save();
+    refresh();
+    lastClock = performance.now();
+    $('company-dialog').close();
+  });
   for (const dialog of document.querySelectorAll('dialog')) {
     dialog.addEventListener('close', () => { lastClock = performance.now(); clockState(); });
   }
   window.addEventListener('beforeunload', save);
+  if (!s.companyName) requestCompanyName();
   setInterval(advanceClock, 250);
   clockState();
   setInterval(() => { if (moved) save(); }, 2500);

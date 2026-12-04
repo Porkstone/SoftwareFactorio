@@ -12,9 +12,14 @@
     vps: { name: 'VPS terminal', key: 3, w: 2, h: 1, price: 45, bill: 26, stage: 1, cpu: 52, color: '#71c2ef', detail: 'Rent 52 compute. The deposit is paid when placed.' },
     rack: { name: 'Colocation rack', key: 4, w: 2, h: 1, price: 320, bill: 32, stage: 4, cpu: 145, color: '#a5d180', detail: 'Own 145 compute in rented rack space.' },
     datacenter: { name: 'Data center', key: 5, w: 3, h: 2, price: 1150, bill: 110, stage: 5, cpu: 320, color: '#f4bc80', detail: '320 compute. Enables external hosting contracts.' },
-    lab: { name: 'Test lab', key: 6, w: 2, h: 1, price: 75, bill: 5, stage: 2, dev: 1, color: '#f4a39c', detail: '+1 build work and reduces losses from incidents.' }
+    lab: { name: 'Test lab', key: 6, w: 2, h: 1, price: 75, bill: 5, stage: 2, dev: 1, color: '#f4a39c', detail: '+1 build work and reduces losses from incidents.' },
+    coal: { name: 'Coal power station', key: 7, w: 2, h: 2, price: 600, bill: 85, stage: 5, reputationCost: 15, color: '#cea080' },
+    gas: { name: 'Gas power station', key: 8, w: 2, h: 2, price: 950, bill: 45, stage: 5, reputationCost: 8, color: '#a5d1e3' },
+    nuclear: { name: 'Nuclear power station', key: 9, w: 2, h: 2, price: 1800, bill: 22, stage: 5, reputationCost: 3, color: '#bddb89' },
+    solar: { name: 'Solar power station', key: 0, w: 2, h: 2, price: 2600, bill: 10, stage: 5, reputationCost: 0, color: '#f2ca79' }
   };
-  const BUILD = ['relay', 'studio', 'vps', 'rack', 'datacenter', 'lab'];
+  const STATIONS = ['coal', 'gas', 'nuclear', 'solar'];
+  const BUILD = ['relay', 'studio', 'vps', 'rack', 'datacenter', 'lab', ...STATIONS];
   const PRODUCTS = {
     status: { name: 'Status Board', work: 5, demand: 25, growth: 4, max: 57, price: 2, cpu: 1, detail: 'Lightweight monitoring with a steady stream of customers.' },
     backup: { name: 'Backup Vault', work: 8, demand: 20, growth: 5, max: 52, price: 3, cpu: 2, detail: 'Higher paying accounts that each need two compute.' },
@@ -44,7 +49,7 @@
     resignation: { title: 'Developer resignation', detail: 'A teammate will leave at the end of the cycle.', impact: 'Their handoff may interrupt development.', fix: 'Fund a handoff', cost: 18, loss: 5, reduced: 1, work: true },
     cooling: { title: 'Cooling fault', detail: 'Owned equipment needs a short maintenance window.', impact: 'Some owned capacity may be unavailable.', fix: 'Approve emergency repairs', cost: 36, loss: 54, reduced: 7, pool: 'owned' }
   };
-  const WAGE = 48, CREDIT_COST = 30, SAVE = 3;
+  const WAGE = 48, CREDIT_COST = 30, SAVE = 4;
   const VALUATION_CYCLES = 5;
   const AUTO_SHIP = 2, AUTO_BUILD = 4, RELEASE_INTERVAL = 4, SUPPORT_WINDOW = 5;
   const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
@@ -107,11 +112,23 @@
       online.add(b.id);
       edges.push([nearest, b]);
     }
-    return { online, edges, sources };
+    const centers = s.buildings.filter(b => b.type === 'datacenter');
+    const stations = s.buildings.filter(b => online.has(b.id) && STATIONS.includes(b.type));
+    let available = stations.length;
+    const unpowered = new Set();
+    // The oldest remaining center owns the utility connection. Allocate station power
+    // to completed, network-connected expansion sites in placement order.
+    for (const b of centers.slice(1)) {
+      if (!online.has(b.id)) continue;
+      if (available > 0) available--;
+      else { online.delete(b.id); unpowered.add(b.id); }
+    }
+    const reputation = Math.max(0, 100 - stations.reduce((sum, b) => sum + TYPES[b.type].reputationCost, 0));
+    return { online, edges, sources, grid: { centers: centers.length, stations: stations.length, unpowered, reputation } };
   }
 
   function create(seed = Date.now() >>> 0) {
-    return { version: SAVE, campaign: Campaign.create(), bank: 0, cycle: 1, stage: 1, complete: false, completed: [],
+    return { version: SAVE, companyName: '', campaign: Campaign.create(), bank: 0, cycle: 1, stage: 1, complete: false, completed: [],
       player: { ...START }, buildings: [{ ...OFFICE }], nextId: 1, products: {}, job: null,
       deployments: 0, firstSale: false, staff: 0, credits: 0, ai: false, preferred: 'vps', contract: null,
       fulfilled: [], founder: 100, rounds: 0, lastPitch: 0, raiseStage: 0, pitch: null, profitRun: 0,
@@ -121,7 +138,7 @@
   }
 
   function restore(s) {
-    if (!s || ![1, 2, SAVE].includes(s.version) || s.buildings?.[0]?.type !== 'office' || !s.player) return null;
+    if (!s || ![1, 2, 3, SAVE].includes(s.version) || s.buildings?.[0]?.type !== 'office' || !s.player) return null;
     if (s.version === 1) {
       s.deployments = 0;
       for (const p of Object.values(s.products)) {
@@ -130,11 +147,12 @@
         if (live) s.deployments++;
       }
     }
-    if (s.version < SAVE) {
+    if (s.version < 3) {
       s.campaign = Campaign.create();
       if (s.complete && s.stage === 5) { s.complete = false; s.stage = 6; }
-      s.version = SAVE;
     }
+    s.version = SAVE;
+    s.companyName = typeof s.companyName === 'string' ? s.companyName.trim() : '';
     if (!Array.isArray(s.profitHistory)) {
       // Older saves kept the last settlement and a bounded activity log.
       // Recover only consecutive, known results: missing entries are not zero-profit cycles.
@@ -211,7 +229,12 @@
     const b = { id: s.nextId++, type, x, y, rotation, buildLeft: buildCycles(type) };
     s.buildings.push(b);
     s.bank -= TYPES[type].price;
-    const message = TYPES[type].name + ' construction started. Ready at cycle ' + (s.cycle + b.buildLeft) + '.';
+    let message = TYPES[type].name + ' construction started. Ready at cycle ' + (s.cycle + b.buildLeft) + '.';
+    if (type === 'datacenter') {
+      const { grid } = network(s);
+      if (grid.centers > 1) message += ' The electric grid supports just one data center. ' +
+        (grid.stations < grid.centers - 1 ? 'Build and connect a power station for each additional center.' : 'Station capacity covers this expansion.');
+    }
     log(s, message + ' ' + check.message);
     return ok(message);
   }
@@ -246,8 +269,8 @@
   }
 
   function stats(s) {
-    const { online } = network(s);
-    const result = { online, vps: 0, rack: 0, dc: 0, dev: 4 + s.staff * 3, bills: s.staff * WAGE, labs: 0, studios: 0 };
+    const { online, grid } = network(s);
+    const result = { online, reputation: grid.reputation, vps: 0, rack: 0, dc: 0, dev: 4 + s.staff * 3, bills: s.staff * WAGE, labs: 0, studios: 0 };
     for (const b of s.buildings) {
       if (b.buildLeft) continue;
       const t = TYPES[b.type];
@@ -264,11 +287,11 @@
     return result;
   }
 
-  function demand(s, id) {
+  function demand(s, id, reputation = network(s).grid.reputation) {
     const spec = PRODUCTS[id], p = s.products[id];
     const tier = p.tier || 1;
     const base = Math.min(spec.max, spec.demand + (s.cycle - p.launchedAt) * spec.growth);
-    return Math.max(1, Math.round(base * [1.25, 1, 0.78][tier - 1]));
+    return Math.round(base * [1.25, 1, 0.78][tier - 1] * reputation / 100);
   }
 
   function commission(s) {
@@ -496,7 +519,7 @@
 
     for (const [id, p] of Object.entries(s.products)) {
       if (p.status !== 'live') continue;
-      const spec = PRODUCTS[id], requested = demand(s, id);
+      const spec = PRODUCTS[id], requested = demand(s, id, base.reputation);
       const remaining = pools.reduce((sum, type) => sum + cap[type], 0);
       const served = Math.min(requested, Math.floor(remaining / spec.cpu));
       allocate(served * spec.cpu, pools);
@@ -564,7 +587,7 @@
     return result;
   }
 
-  const api = { Campaign, campaignOrder, WIDTH, HEIGHT, REACH, LINK, TYPES, BUILD, PRODUCTS, CONTRACTS, STAGES, EVENTS,
+  const api = { Campaign, campaignOrder, WIDTH, HEIGHT, REACH, LINK, TYPES, BUILD, STATIONS, PRODUCTS, CONTRACTS, STAGES, EVENTS,
     WAGE, CREDIT_COST, SAVE, clamp, terrain, dimensions, objectAt, network, create, stats, demand, placement,
     build, buildCycles, remove, rotate, commission, startProduct, deploy, price, sign, hire, buyCredits, makePitch, takePitch,
     resolve, closeCycle, log, restore, startUpdate, setPolicy, supported, releaseAccess, valuation,

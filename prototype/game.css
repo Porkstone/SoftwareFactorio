@@ -26,6 +26,8 @@ button.danger { color: var(--danger); }
 .app { height: 100dvh; display: grid; grid-template-rows: 64px minmax(0, 1fr); min-width: 750px; }
 .top { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 0 15px; background: #152021; border-bottom: 1px solid #49605a; z-index: 1; }
 .brand { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.brand > div { min-width: 0; }
+#company-label { display: block; max-width: 26ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brand h1 { font-size: 17px; margin: 0; line-height: 1.16; letter-spacing: -.02em; white-space: nowrap; }
 .brand > div > span, .overview-head, .small, .field-label, .tag, .console-foot { font: 10px/1.4 var(--mono); letter-spacing: .065em; color: var(--mute); }
 .brand-icon { width: 35px; height: 35px; flex: 0 0 35px; border: 1px solid #586d53; border-radius: 6px; background: #253b2a; display: grid; align-content: center; gap: 3px; padding: 7px; }
@@ -57,7 +59,7 @@ kbd { display: inline-block; min-width: 1.35em; text-align: center; background: 
 .map-tools { position: absolute; bottom: 16px; left: 14px; right: 14px; display: flex; justify-content: space-between; align-items: center; gap: 7px; color: var(--text); background: #12201fec; padding: 9px 12px; border: 1px solid #65786e; border-radius: 6px; font-size: 12px; }
 .toolbar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); max-width: calc(100% - 24px); width: max-content; text-align: center; }
 #selection-hint { display: table; margin: 0 auto 5px; border-radius: 5px; background: #162321eb; padding: 4px 9px; font-size: 12px; color: var(--text); }
-#hotbar { display: flex; gap: 5px; padding: 6px; background: #141f1df0; border: 1px solid #5b6b59; border-radius: 8px; display: flex; margin: 0 auto; width: max-content; }
+#hotbar { display: flex; gap: 5px; padding: 6px; background: #141f1df0; border: 1px solid #5b6b59; border-radius: 8px; flex-wrap: wrap; justify-content: center; margin: 0 auto; width: max-content; max-width: 100%; }
 .slot { position: relative; width: 49px; height: 46px; padding: 5px; display: grid; align-items: center; justify-items: center; color: var(--object, var(--mute)); }
 .slot kbd { position: absolute; top: 2px; left: 2px; font-size: 9px; }
 .slot.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: #32432a; }
@@ -116,6 +118,8 @@ kbd { display: inline-block; min-width: 1.35em; text-align: center; background: 
 dialog { color: var(--text); background: #192526; border: 1px solid #617a6a; border-radius: 10px; max-width: min(530px, calc(100% - 32px)); padding: 22px; box-shadow: 0 20px 85px #0009; }
 dialog::backdrop { background: #0b1517b8; }
 dialog h2 { font-size: 22px; margin: 0 0 6px; }
+#company-name { display: block; width: 100%; margin: 5px 0 10px; padding: 9px; background: var(--base); color: var(--text); font: inherit; border: 1px solid var(--mute); border-radius: 5px; }
+#name-suggestions { margin-bottom: 20px; }
 dialog p { color: var(--mute); margin: 0 0 15px; }
 .dismiss { position: absolute; top: 8px; right: 8px; padding: 3px 9px; }
 .bindings { margin: 0 0 14px; }
@@ -136,3 +140,8 @@ dialog p { color: var(--mute); margin: 0 0 15px; }
 .orbital-readout.shadow { background: linear-gradient(120deg, #262b43, #131a27); }
 .orbital-satellite { flex: 0 0 43px; height: 15px; position: relative; transform: rotate(-14deg); background: repeating-linear-gradient(90deg, #437a97 0 5px, #9bbbc4 5px 6px); border: 1px solid #bfd7d8; }
 .orbital-satellite::after { content: ""; position: absolute; width: 9px; height: 19px; top: -4px; left: 15px; border: 1px solid #d6ddcf; background: linear-gradient(90deg, #79878b, #d6d1bc); }
+
+.type-coal { --object: #cea080; }
+.type-gas { --object: #a5d1e3; }
+.type-nuclear { --object: #bddb89; }
+.type-solar { --object: #f2ca79; }
