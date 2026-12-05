@@ -295,6 +295,27 @@
         actions(...['10', '20'].map(share => button('campaign:ipo:' + share, 'IPO · sell ' + share + '%', '', !!S.Campaign.ipoReason(s)))) : '') + (s.founder <= 50 ? paragraph('Shareholder consent: two profitable cycles are required before a data center purchase.') : ''));
   }
 
+  function dealRoom() {
+    const c = s.campaign, C = S.Campaign;
+    if (!C.dealsOpen(c)) return s.stage < 2 ? '' : card('Mergers and acquisitions',
+      paragraph('Unlock at a $100 million market cap. Last funding round: ' + dollars(Math.round(c.lastRoundValue)) + '.'));
+    const offers = C.targets.map(target => {
+      let terms;
+      if (c.acquired.includes(target.id)) terms = paragraph('Integrated subsidiary');
+      else if (c.integration?.id === target.id) terms = paragraph('Integrating · ' + cycles(c.integration.left) + ' remaining');
+      else {
+        const share = C.mergerShare(c, target);
+        terms = paragraph('Integration takes ' + cycles(target.cycles) + '. A stock merger leaves the founder with ' + (s.founder * (1 - share)).toFixed(2) + '%.') +
+          actions(button('campaign:acquire:' + target.id, 'Acquire · ' + dollars(target.price), '', !!c.integration || s.bank < target.price),
+            button('campaign:merge:' + target.id, 'Merge · issue ' + (share * 100).toFixed(2) + '% equity', '', !!c.integration));
+      }
+      return '<div class="offer"><strong>' + escape(target.name) + '</strong>' + paragraph(target.business + ' · ' + dollars(target.revenue) +
+        ' revenue and ' + dollars(target.costs) + ' costs per cycle' + (target.dev ? ' · +' + target.dev + ' development work per cycle' : '') + '.') + terms + '</div>';
+    });
+    return card('Mergers and acquisitions', paragraph('Buy a company with cash or merge by issuing shares at your last round’s market cap of ' +
+      dollars(Math.round(c.lastRoundValue)) + '. Each company brings its own customers and infrastructure after integration.') + offers.join(''));
+  }
+
   function business(st) {
     const route = card('Capacity routing', paragraph('Online: ' + st.vps + ' rented · ' + st.rack + ' rack · ' + st.dc + ' data center') +
       actions(button('priority:vps', 'VPS first', s.preferred === 'vps' ? 'active-filter' : ''),
@@ -316,7 +337,7 @@
       (s.deployments ? card('Release skills', paragraph(s.deployments + ' versions shipped across your products.') +
         paragraph('Auto-deploy · ' + S.AUTO_SHIP + ' deployments and a connected test lab.') +
         paragraph('Continuous delivery · ' + S.AUTO_BUILD + ' deployments, a connected lab and a dev studio.')) : '') +
-      products(st) + route + contracts + staff + fundraising() + (s.firstSale ? card('Commission work', paragraph('Earn $68 from a small local commission, useful when cash runs low.') +
+      products(st) + route + contracts + staff + fundraising() + dealRoom() + (s.firstSale ? card('Commission work', paragraph('Earn $68 from a small local commission, useful when cash runs low.') +
       button('commission', 'Accept commission', '', Boolean(s.job))) : '') + ledger;
   }
 
@@ -376,12 +397,17 @@
       while (elapsed >= DURATION) {
         elapsed -= DURATION;
         const wasComplete = s.complete;
-        S.closeCycle(s);
+        const { launchedPayload } = S.closeCycle(s);
         refresh();
-        if (!wasComplete && s.complete) {
+        const won = !wasComplete && s.complete;
+        if (won || launchedPayload) {
           elapsed %= DURATION;
-          $('win-dialog').showModal();
           save();
+          if (won) $('win-dialog').showModal();
+          if (launchedPayload) {
+            mining = null;
+            window.OrbitalLaunch.play(launchedPayload, s.campaign.modules, s.companyName);
+          }
           break;
         }
         save();

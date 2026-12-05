@@ -17,12 +17,39 @@
   };
   const ok = message => ({ ok: true, message });
   const fail = message => ({ ok: false, message });
+  const dealThreshold = 100_000_000;
+  const targets = [
+    { id: 'harbor', name: 'Harbor Backup', business: 'Enterprise backup subscriptions', price: 6_000_000, cycles: 3, revenue: 440_000, costs: 180_000, dev: 0 },
+    { id: 'kiln', name: 'Kiln Build Systems', business: 'Build tools and an engineering team', price: 10_000_000, cycles: 4, revenue: 650_000, costs: 310_000, dev: 4 }
+  ];
+
+  function dealsOpen(c) {
+    return c.lastRoundValue >= dealThreshold || c.achievements.includes('Deal Room Open');
+  }
+
+  function mergerShare(c, target) {
+    return target.price / (c.lastRoundValue + target.price);
+  }
+
+  function signDeal(s, mode, id) {
+    const c = s.campaign, target = targets.find(item => item.id === id);
+    if (!dealsOpen(c)) return fail('Reach a $100 million market cap to open the deal room.');
+    if (!target || c.integration || c.acquired.includes(id)) return fail('Choose an available company after the current integration finishes.');
+    if (mode === 'acquire') {
+      if (s.bank < target.price) return fail('The Bank cannot cover the acquisition price.');
+      s.bank -= target.price;
+    } else {
+      s.founder *= 1 - mergerShare(c, target);
+    }
+    c.integration = { id, left: target.cycles };
+    return ok(target.name + ' deal signed. Integration starts this cycle.');
+  }
 
   function create() {
     return { standby: false, reserved: false, drill: false, fleet: 1, expansion: 0, cloudRun: 0,
       tech: [], tested: false, hangar: 0, mission: null, modules: 0, survey: 0, serviceAge: 0, battery: 0, pilot: false,
       customer: false, fallback: false, reserve: 0, orbitRun: 0, paidRun: 0, achievements: [],
-      lastRoundValue: 0, listed: false };
+      lastRoundValue: 0, listed: false, acquired: [], integration: null };
   }
 
   function award(c, name) {
@@ -47,6 +74,7 @@
 
   function order(s, action, arg, st) {
     const c = s.campaign;
+    if (action === 'acquire' || action === 'merge') return signDeal(s, action, arg);
     if (action === 'ipo') {
       const reason = ipoReason(s);
       if (reason || !['10', '20'].includes(arg)) return fail(reason || 'Choose the public equity share.');
@@ -191,9 +219,11 @@
     if (m.id === 'launch') { c.modules++; c.battery++; }
     if (m.id === 'survey') { c.modules++; c.survey++; }
     c.mission = null;
+    if (m.id === 'launch' || m.id === 'survey') return m.id;
   }
 
-  const api = { regions, regionOf, research, missions, create, sites, award, ipoReason, order, settle, advance };
+  const api = { regions, regionOf, research, missions, create, sites, award, ipoReason, order, settle, advance,
+    targets, dealThreshold, dealsOpen, mergerShare };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SoftwareCampaign = api;
 })(globalThis);

@@ -153,6 +153,9 @@
       if (s.complete && s.stage === 5) { s.complete = false; s.stage = 6; }
     }
     s.version = SAVE;
+    s.campaign.acquired ??= [];
+    s.campaign.integration ??= null;
+    if (s.campaign.lastRoundValue >= Campaign.dealThreshold) Campaign.award(s.campaign, 'Deal Room Open');
     s.companyName = typeof s.companyName === 'string' ? s.companyName.trim() : '';
     if (!Array.isArray(s.profitHistory)) {
       // Older saves kept the last settlement and a bounded activity log.
@@ -272,6 +275,11 @@
   function stats(s) {
     const { online, grid } = network(s);
     const result = { online, reputation: grid.reputation, vps: 0, rack: 0, dc: 0, dev: 4 + s.staff * 3, bills: s.staff * WAGE, labs: 0, studios: 0 };
+    for (const target of Campaign.targets) {
+      if (!s.campaign.acquired.includes(target.id)) continue;
+      result.bills += target.costs;
+      result.dev += target.dev;
+    }
     for (const b of s.buildings) {
       if (b.buildLeft) continue;
       const t = TYPES[b.type];
@@ -414,6 +422,10 @@
     if (!offer) return fail('Request an investment offer first.');
     s.bank += offer.cash; s.founder *= (100 - offer.share) / 100; s.pitch = null;
     s.campaign.lastRoundValue = offer.preMoney === undefined ? offer.cash * 100 / offer.share : offer.preMoney + offer.cash;
+    if (s.campaign.lastRoundValue >= Campaign.dealThreshold && !s.campaign.achievements.includes('Deal Room Open')) {
+      Campaign.award(s.campaign, 'Deal Room Open');
+      log(s, 'The company reached a $100M market cap. Mergers and acquisitions are open in Business.');
+    }
     if (s.rounds === 2) Campaign.award(s.campaign, 'Three Rounds In');
     s.rounds++; s.lastPitch = s.cycle; s.raiseStage = s.stage;
     log(s, 'Raised $' + offer.cash + '. Founder owns ' + s.founder.toFixed(1) + '%.');
@@ -464,6 +476,11 @@
     }
     let income = 0, need = 0, servedTotal = 0, rackService = 0, productSales = 0, renewal = false;
     const rows = [];
+    for (const target of Campaign.targets) {
+      if (!s.campaign.acquired.includes(target.id)) continue;
+      income += target.revenue;
+      rows.push({ name: target.name, detail: 'Subsidiary earnings after operating costs', value: target.revenue - target.costs });
+    }
     let aiCreditsUsed = 0;
     if (s.job) {
       const work = jobWork(s, cap);
@@ -556,10 +573,18 @@
     s.dcRun = profit > 0 && base.dc > 0 ? s.dcRun + 1 : 0;
     s.last = { profit, reliability, rackService, productSales, renewal, need, servedTotal, rows, aiCreditsUsed };
     log(s, 'Cycle settled: ' + (profit >= 0 ? '+' : '−') + '$' + Math.abs(profit) + ' operating balance.');
+    let launchedPayload;
     if (s.stage >= 6) {
       if (productSales && expansion.threeRegions) Campaign.award(s.campaign, 'A Place for Everyone');
       s.campaign.cloudRun = expansion.threeRegions && profit > 0 ? s.campaign.cloudRun + 1 : 0;
-      Campaign.advance(s);
+      launchedPayload = Campaign.advance(s);
+    }
+    const integration = s.campaign.integration;
+    if (integration && --integration.left === 0) {
+      s.campaign.acquired.push(integration.id);
+      s.campaign.integration = null;
+      const target = Campaign.targets.find(item => item.id === integration.id);
+      log(s, target.name + ' integration complete. Operations begin next cycle.');
     }
     if (s.incident) {
       if (s.incident.id === 'resignation' && s.staff > 0) {
@@ -589,7 +614,7 @@
       s.strikes++;
       log(s, 'Incident reported: ' + EVENTS[id].title + '.');
     }
-    return ok('Billing cycle closed.');
+    return { ...ok('Billing cycle closed.'), launchedPayload };
   }
 
   function campaignOrder(s, action, arg) {

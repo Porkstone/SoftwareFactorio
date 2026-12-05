@@ -126,3 +126,19 @@ test('a bootstrapped fleet can earn a billion-dollar valuation, close three roun
   tick(s);
   assert.ok(s.expense >= 100000);
 });
+
+test('a launch cue occurs once when the module reaches orbit after any missed window', () => {
+  const s = orbitalSave();
+  s.campaign.tested = true;
+  for (const payload of ['launch', 'survey']) {
+    order(s, 'mission', 'build');
+    for (let i=0;i<4;i++) assert.equal(S.closeCycle(s).launchedPayload, undefined);
+    order(s, 'mission', payload);
+    tick(s, 2);
+    s.incident = {id:'window', resolution:null};
+    assert.equal(S.closeCycle(s).launchedPayload, undefined);
+    assert.equal(s.campaign.mission.left, 1);
+    assert.equal(S.closeCycle(s).launchedPayload, payload);
+    assert.equal(S.closeCycle(s).launchedPayload, undefined);
+  }
+});

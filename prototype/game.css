@@ -127,6 +127,14 @@ dialog p { color: var(--mute); margin: 0 0 15px; }
 .bindings dd { margin: 0; color: var(--mute); }
 .dialog-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
 .win-mark { color: var(--accent); font-size: 24px; }
+#launch-dialog { padding: 0; width: min(760px, 90vw, 132vh); max-width: none; overflow: hidden; }
+#launch-dialog::backdrop { background: #071016e8; }
+#launch-film { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.launch-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; }
+.launch-footer > div { min-width: 0; }
+#launch-mission { overflow-wrap: anywhere; }
+#launch-caption { margin: 0; }
+.launch-footer button { white-space: nowrap; }
 .type-relay { --object: #70d5d1; }.type-studio { --object: #c0a6f7; }.type-vps { --object: #71c2ef; }
 .type-rack { --object: #a5d180; }.type-datacenter { --object: #f4bc80; }.type-lab { --object: #f4a39c; }
 @media (max-height: 690px) {
