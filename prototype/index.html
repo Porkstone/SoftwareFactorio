@@ -31,7 +31,17 @@
       <section id="field" aria-label="Construction field">
         <canvas id="world" aria-label="Construction world. Use W A S D to move and the mouse wheel to zoom."></canvas>
         <div id="field-label" class="field-label"><span class="state-lamp"></span><span>FOUNDERS YARD</span><small id="coords"></small></div>
+        <div class="yard-goal" id="yard-goal"></div>
+        <button data-action="field-task" id="field-task" class="field-task" hidden></button>
+        <div id="site-outline" hidden></div>
+        <section id="workbench" class="workbench" aria-label="Field controls" hidden>
+          <header><div><span class="tag" id="site-status"></span><h2 id="site-title"></h2></div><button data-action="close-site" aria-label="Close field controls">×</button></header>
+          <nav id="site-sections" aria-label="Facility tasks"></nav>
+          <div id="site-body" class="panel"></div>
+        </section>
         <nav class="field-actions" aria-label="Game views">
+          <button data-action="inventory">Build <kbd>E</kbd></button>
+          <button id="reports-button" data-action="reports" aria-expanded="false">Reports</button>
           <button data-action="map" title="Map (Tab or M)"><span aria-hidden="true">▧</span> Map <kbd>Tab</kbd></button>
           <button data-action="help" title="Controls and save menu (Esc)"><span aria-hidden="true">?</span> Help</button>
         </nav>
@@ -47,15 +57,14 @@
           <div class="keys"><span><kbd>WASD</kbd> Move</span><span><kbd>Wheel</kbd> Zoom</span><span><kbd>R</kbd> Rotate</span><span><kbd>Q</kbd> Clear</span><span><kbd>E</kbd> Inventory</span></div>
         </div>
       </section>
-      <aside class="console" aria-label="Operations console">
+      <aside class="console" id="reports" aria-label="Yard reports" hidden>
         <div class="overview">
           <div class="overview-head"><span>YARD OVERVIEW</span><button data-action="map" title="Open world map">View map <b>↗</b></button></div>
           <button class="mini-frame" data-action="map" aria-label="Open world map"><canvas id="mini" width="480" height="150"></canvas></button>
         </div>
         <nav class="tabs" id="tabs" aria-label="Console sections">
-          <button data-action="tab:ops" aria-selected="true">Operations</button>
-          <button data-action="tab:build" aria-selected="false">Inventory <kbd>E</kbd></button>
-          <button data-action="tab:business" aria-selected="false">Business</button>
+          <button data-action="tab:ops" aria-selected="true">Overview</button>
+          <button data-action="tab:business" aria-selected="false">Accounts</button>
         </nav>
         <div id="panel" class="panel"></div>
         <div class="console-foot"><span><i class="state-lamp"></i> LOCAL GAME</span><span id="saved">Autosave</span></div>
@@ -79,14 +88,14 @@
   <dialog id="help-dialog">
     <form method="dialog"><button class="dismiss" aria-label="Close controls">×</button></form>
     <h2>Field manual</h2>
-    <p>Earn a commission, build a connected VPS terminal, then ship software. The billing clock runs while you play. Use 1×, 2× or 4× speed or pause it. This manual pauses the clock. Manage version updates and unlock automatic releases in Business.</p>
+    <p>Earn a commission, build a connected VPS terminal, then ship software. The billing clock runs while you play. Use 1×, 2× or 4× speed or pause it. This manual pauses the clock. Click the office or a dev studio to start software. Click a connected VPS, rack or data center to deploy. Test labs manage automation, and the office handles staffing, finance and incidents.</p>
     <dl class="bindings">
       <div><dt><kbd>W A S D</kbd></dt><dd>Walk or pan the map</dd></div>
       <div><dt><kbd>Wheel</kbd></dt><dd>Zoom the main view or map</dd></div>
       <div><dt><kbd>Tab</kbd> / <kbd>M</kbd></dt><dd>Toggle the world map</dd></div>
-      <div><dt><kbd>E</kbd> / <kbd>Pause</kbd></dt><dd>Toggle inventory / billing clock</dd></div>
+      <div><dt><kbd>E</kbd> / <kbd>Pause</kbd></dt><dd>Toggle build palette / billing clock</dd></div>
       <div><dt><kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd></dt><dd>Select equipment</dd></div>
-      <div><dt><kbd>Left click</kbd></dt><dd>Build or inspect</dd></div>
+      <div><dt><kbd>Left click</kbd></dt><dd>Place equipment or open a facility</dd></div>
       <div><dt><kbd>Hold right click</kbd></dt><dd>Dismantle for salvage</dd></div>
       <div><dt><kbd>R</kbd> / <kbd>Shift+R</kbd></dt><dd>Rotate clockwise / counterclockwise</dd></div>
       <div><dt><kbd>Q</kbd></dt><dd>Clear held equipment or pick the type under the cursor</dd></div>

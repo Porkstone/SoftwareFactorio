@@ -329,17 +329,24 @@
     return ok('Update started. The live version keeps serving customers.');
   }
 
-  function deploy(s, id) {
+  function isDeploymentHost(b, online) {
+    return Boolean(TYPES[b?.type]?.cpu && online.has(b.id));
+  }
+
+  function deploy(s, id, hostId) {
     const p = s.products[id];
     if (!p || (p.status !== 'ready' && !p.updateReady)) return fail('Finish development first.');
-    if (stats(s).cpu < PRODUCTS[id].cpu) return fail('Connect a VPS or owned server before deployment.');
+    const capacity = stats(s);
+    const host = s.buildings.find(b => b.id === hostId);
+    if (hostId !== undefined && !isDeploymentHost(host, capacity.online)) return fail('Choose a completed, connected VPS, rack or powered data center.');
+    if (capacity.cpu < PRODUCTS[id].cpu) return fail('Connect a VPS or owned server before deployment.');
     const first = p.status === 'ready';
     if (first) { p.status = 'live'; p.launchedAt = s.cycle; }
     p.updateReady = false;
     p.shippedAt = s.cycle;
     p.release++;
     s.deployments++;
-    const message = PRODUCTS[id].name + ' v' + p.release + ' deployed.';
+    const message = PRODUCTS[id].name + ' v' + p.release + ' deployed' + (host ? ' via ' + TYPES[host.type].name + ' at ' + host.x + ' / ' + host.y : '') + '.';
     log(s, message);
     if (s.deployments === AUTO_SHIP) log(s, 'Release engineering learned. A connected test lab can deploy finished updates.');
     if (s.deployments === AUTO_BUILD) log(s, 'Continuous delivery learned. Connect a dev studio and test lab to schedule recurring releases.');
@@ -424,7 +431,7 @@
     s.campaign.lastRoundValue = offer.preMoney === undefined ? offer.cash * 100 / offer.share : offer.preMoney + offer.cash;
     if (s.campaign.lastRoundValue >= Campaign.dealThreshold && !s.campaign.achievements.includes('Deal Room Open')) {
       Campaign.award(s.campaign, 'Deal Room Open');
-      log(s, 'The company reached a $100M market cap. Mergers and acquisitions are open in Business.');
+      log(s, 'The company reached a $100M market cap. Mergers and acquisitions are open at the office finance desk.');
     }
     if (s.rounds === 2) Campaign.award(s.campaign, 'Three Rounds In');
     s.rounds++; s.lastPitch = s.cycle; s.raiseStage = s.stage;
@@ -625,7 +632,7 @@
 
   const api = { Campaign, campaignOrder, WIDTH, HEIGHT, REACH, LINK, TYPES, BUILD, STATIONS, PRODUCTS, CONTRACTS, STAGES, EVENTS,
     WAGE, CREDIT_COST, SAVE, clamp, terrain, dimensions, objectAt, network, create, stats, demand, placement,
-    build, buildCycles, remove, rotate, commission, startProduct, deploy, price, sign, hire, buyCredits, makePitch, takePitch,
+    build, buildCycles, remove, rotate, commission, startProduct, deploy, isDeploymentHost, price, sign, hire, buyCredits, makePitch, takePitch,
     resolve, closeCycle, log, restore, startUpdate, setPolicy, supported, releaseAccess, valuation, jobWork, AI_WORK_LIMIT,
     AUTO_SHIP, AUTO_BUILD, RELEASE_INTERVAL, SUPPORT_WINDOW };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -153,3 +153,24 @@ dialog p { color: var(--mute); margin: 0 0 15px; }
 .type-gas { --object: #a5d1e3; }
 .type-nuclear { --object: #bddb89; }
 .type-solar { --object: #f2ca79; }
+
+.workspace { grid-template-columns: minmax(0, 1fr); position: relative; }
+.console { position: absolute; z-index: 3; width: min(310px, 34%); right: 12px; top: 55px; bottom: 12px; border: 1px solid #52665e; border-radius: 8px; overflow: hidden; box-shadow: 0 9px 30px #0a111a66; }
+.yard-goal { position: absolute; top: 52px; left: 13px; max-width: min(320px, 34%); color: var(--text); background: #172724ee; border-left: 3px solid var(--accent); border-radius: 3px; padding: 7px 10px; font-size: 12px; pointer-events: none; }
+.yard-goal strong { display: block; color: var(--accent); }
+.workbench { position: absolute; z-index: 2; width: min(334px, 45%); max-height: min(57%, 475px); display: flex; flex-direction: column; border: 1px solid #73927d; border-radius: 8px; background: #172323fa; box-shadow: 0 6px 24px #08131988; }
+.workbench header { display: flex; align-items: center; justify-content: space-between; padding: 9px 11px; gap: 5px; }
+.workbench header button { padding: 2px 8px; }
+.workbench h2 { font-size: 17px; margin: 0; }
+.workbench nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 10px 6px; }
+.workbench nav:empty { display: none; }
+.workbench nav button { padding: 3px 7px; font-size: 12px; }
+.workbench nav button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.workbench .panel { flex: 0 1 auto; min-height: 0; padding: 7px 9px; border-top: 1px solid var(--line); }
+.workbench .card:last-child { margin-bottom: 0; }
+.field-task { position: absolute; z-index: 1; transform: translate(-50%, -100%); color: #213020; background: #d4eda7; border-color: #758c5e; font-size: 12px; padding: 4px 9px; white-space: nowrap; }
+.field-task:hover { background: #e5f9c3; }
+.field-task::after { content: ''; position: absolute; left: calc(50% - 4px); bottom: -5px; width: 7px; height: 7px; transform: rotate(45deg); background: inherit; }
+#site-outline { position: absolute; pointer-events: none; border: 2px solid #def5af; border-radius: 3px; box-shadow: 0 0 0 1px #243523; }
+.toast { z-index: 4; }
+#world.deploying { cursor: crosshair; }

@@ -4,13 +4,13 @@ A single-player software factory game. Build sellable products, decide how to fu
 
 ## Play on Windows
 
-Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.7.0/SoftwareFactorio-Setup-0.7.0-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
+Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.8.0/SoftwareFactorio-Setup-0.8.0-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
 
 The Windows installer is unsigned. Windows may show a publisher prompt.
 
 ## Play on an M1 MacBook Air
 
-On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.7.0/SoftwareFactorio-0.7.0-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
+On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.8.0/SoftwareFactorio-0.8.0-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
 
 This prototype is ad-hoc signed. If macOS asks for approval because Apple has not notarized it, try opening the app once, then choose **System Settings → Privacy & Security → Open Anyway**. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
 
@@ -18,14 +18,14 @@ On the built-in trackpad, scroll with two fingers to zoom and click to place equ
 
 ## First five minutes
 
-1. Name your company to start the clock. You can type a name or edit one of the suggestions. Select **Accept $120 commission** in Operations. The first bill delivers your commission.
+1. Name your company to start the clock. You can type a name or edit one of the suggestions. Select **Accept $120 commission** above the starter office. The first bill delivers your commission.
 2. Press **3** and left-click a clear tile near the office to place your first VPS terminal. Construction takes two billing cycles. A green socket marks a completed connection. Press **Q** to clear the equipment from your cursor.
-3. Start **Status Board**, let the build finish, then deploy v1. Customers pay each billing cycle while you build.
-4. Follow the Operations milestone and open **Business** to manage products, sign contracts, hire a developer, buy AI credits, or pitch investors.
+3. Click the office to build **Status Board**. When it finishes, choose **Select host for v1** and click your connected VPS to deploy. Customers pay each billing cycle while you build.
+4. Click a host to manage deployments, pricing or contracts. Click the office for staffing, AI credits, investment and acquisitions. Test labs manage release automation, and data centers manage power, regional fleets and orbital missions. Click empty ground or press Esc to close the facility controls.
 
 A cycle takes 28 seconds at 1×. Switch to 2× or 4× or pause using the controls above the map. Time advances while the game is open. The field manual pauses it, and closing the game saves the remaining time. Incidents give you one cycle to respond before their effects settle.
 
-AI credits cost $30 for a pack of three. Each cycle your team works first. AI spends one credit per extra unit of development or research, up to three per cycle. The active job shows the expected spend, and Business shows your remaining balance and the last cycle’s usage.
+AI credits cost $30 for a pack of three. Each cycle your team works first. AI spends one credit per extra unit of development or research, up to three per cycle. The active job shows the expected spend, and the Team desk shows your remaining balance and the last cycle’s usage.
 
 ### Fundraising
 
@@ -33,7 +33,7 @@ Investors value the company before investment at 5–15 times its total operatin
 
 ### Construction
 
-Pay the purchase price when placing equipment. Each site reserves its footprint and advances at every billing settlement, even while the team is building software or another facility. Inventory shows the lead time before purchase. Operations lists the cycles left at each site. Operating bills start with the first cycle after completion, and a completed facility needs a network connection to provide service.
+Pay the purchase price when placing equipment. Each site reserves its footprint and advances at every billing settlement, even while the team is building software or another facility. The build palette (E) shows the lead time before purchase. Click a construction site to see its remaining build time. Operating bills start with the first cycle after completion, and a completed facility needs a network connection to provide service.
 
 | Facility | Purchase price | Build cycles |
 | --- | ---: | ---: |
@@ -55,16 +55,16 @@ The utility grid powers the oldest data center in your yard. For each additional
 | Nuclear | $1,800 | $22 | 3 |
 | Solar | $2,600 | $10 | 0 |
 
-Reputation starts at 100. Each online station’s penalty reduces subscription demand and regional usage demand by that many percentage points. Removing or disconnecting a station removes its penalty and its power supply. Existing contract terms stay fixed. Operations shows current power capacity, shortages and reputation.
+Reputation starts at 100. Each online station’s penalty reduces subscription demand and regional usage demand by that many percentage points. Removing or disconnecting a station removes its penalty and its power supply. Existing contract terms stay fixed. Click a power station or the Power tab at a data center to inspect supply and reputation.
 
 ### From manual releases to continuous delivery
 
-In **Business**, choose **Develop v2** on a live product. Its current version keeps earning as the team works. Deploy the finished update to earn a 10% revenue bonus on that product for five cycles. Later updates renew the bonus.
+At the office or a connected dev studio, choose the next build for a live product. Its current version keeps earning as the team works. Deploy the finished update to earn a 10% revenue bonus on that product for five cycles. Later updates renew the bonus.
 
 | Experience and equipment | Release mode |
 | --- | --- |
 | First launch | Manually start and deploy updates. |
-| Two deployments and a connected test lab | Select **Auto-deploy** on a product. Start its next update and the lab ships it when ready. |
+| Two deployments and a connected test lab | Click the lab and select **Auto-deploy** on a product. Start its next update and the lab ships it when ready. |
 | Four deployments, a connected test lab and a connected dev studio | Select **Continuous**. Every four cycles the product becomes eligible for another build. The oldest eligible product gets the next free development slot. |
 
 Launches and updates both count toward release skills. Each product has its own release mode. A disconnected facility can resume its automation when reconnected.
@@ -77,7 +77,7 @@ Growth, release work, salaries, and incident effects settle once per cycle. A pr
 - **Space data centers.** Research power storage, cooling, communications and recovery using the development slot. Pass the ground test, fabricate a module and book a launch. When a flight reaches orbit, a short skippable cutscene shows liftoff and the module deploying its solar arrays. Battery payloads support eclipse operations. Survey payloads earn more in sunlight. After the first internal job, sign the imagery contract. Earth backup can cover a downlink failure. Each module contributes to a replacement fund that pays for periodic shipments.
 - **Campaign victory.** Earn positive orbital profit after operating costs and replacement savings for three consecutive cycles, including a paid orbital contract in that run. The terrestrial business can finance expansion but cannot satisfy the orbital profit target. Keep playing to expand either fleet after victory.
 
-**Mergers and acquisitions.** A funding round that values your company at $100 million or more opens the deal room in Business. Buy a target with cash to retain your stake or issue shares in a stock merger to preserve cash. One integration can run at a time. Once it finishes, the subsidiary contributes revenue and expenses each cycle. Kiln Build Systems also adds engineering capacity. Deals remain available after an IPO.
+**Mergers and acquisitions.** A funding round that values your company at $100 million or more opens the Finance desk’s deal room at the office. Buy a target with cash to retain your stake or issue shares in a stock merger to preserve cash. One integration can run at a time. Once it finishes, the subsidiary contributes revenue and expenses each cycle. Kiln Build Systems also adds engineering capacity. Deals remain available after an IPO.
 
 **Optional IPO.** Close at least three private rounds, record three consecutive profitable cycles, and close a round at a post-money market cap strictly above $1 billion. At hyperscale, doubling the latest round’s valuation opens another pitch within the same stage. Listing costs $1 million and adds $100,000 in reporting costs per cycle. Sell 10% or 20% public equity. Founders without a majority need five profitable cycles for shareholder approval.
 
@@ -87,16 +87,16 @@ Growth, release work, salaries, and incident effects settle once per cycle. A pr
 | --- | --- |
 | W A S D | Walk in the main view or pan the world map |
 | Mouse wheel | Zoom the main view or world map |
-| E | Toggle inventory |
+| E | Open or close the build palette |
 | Tab or M | Toggle the world map |
 | Pause | Start or pause the billing clock |
 | Left click, on the world map | Inspect that location in the main view |
 | Left drag, on the world map | Pan without moving the player |
 | 1–9, 0 | Select equipment from the quickbar |
-| Left click, in the main view | Place selected equipment or inspect a building |
+| Left click, in the main view | Place equipment, deploy a carried release, or open facility controls |
 | Hold right click | Dismantle nearby equipment |
 | R / Shift+R | Rotate clockwise / counterclockwise |
-| Q | Clear selected equipment, or pick equipment under the cursor |
+| Q | Clear a carried release or tool, or pick equipment under the cursor |
 | Alt | Toggle building labels |
 | F9 | Return the camera to the player and reset zoom |
 | Esc | Close the current view, clear the selection, or open the save and controls menu |

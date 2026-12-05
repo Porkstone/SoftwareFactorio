@@ -9,6 +9,7 @@
   let s = load() || S.create(), net = S.network(s);
   let view = { x: s.player.x, y: s.player.y, zoom: 36 };
   let map = null, opened = 'ops', tool = null, picked = null, rotation = 0, labels = true;
+  let siteSection = '', palette = false, fieldTask = null, releaseInHand = null;
   let running = s.clock?.running ?? true, speed = s.clock?.speed ?? 1, elapsed = s.clock?.elapsed ?? 0;
   let lastTime = performance.now(), lastClock = lastTime, nextMini = 0;
   let keys = new Set(), pointer = null, mapDrag = null, mining = null, facing = 1;
@@ -57,7 +58,6 @@
   }
 
   const cycles = n => n + (n === 1 ? ' cycle' : ' cycles');
-  const underway = type => s.buildings.some(b => b.type === type && b.buildLeft > 0);
   const facilityStatus = b => b.buildLeft ? 'Building · ' + cycles(b.buildLeft) + ' left' :
     (net.grid.unpowered.has(b.id) ? 'Awaiting power station' : net.online.has(b.id) ? 'Connected' : 'Offline');
 
@@ -74,7 +74,7 @@
       paragraph('Business reputation: ' + grid.reputation + '/100. Reputation determines the share of normal subscription and regional usage demand.');
     return card(shortage > 0 ? 'Power shortfall · ' + shortage + (shortage === 1 ? ' center' : ' centers') : 'Electric grid', detail +
       paragraph('The utility powers your first data center. Each additional center needs one completed station on the office network, anywhere in the yard.') +
-      button('tab:build', 'Compare power stations'), shortage > 0 ? 'alert' : '');
+      button('inventory', 'Compare power stations'), shortage > 0 ? 'alert' : '');
   }
 
   function equipmentDetail(type) {
@@ -131,47 +131,23 @@
     return card('Orbital program', operations);
   }
 
-  function goalAction(st) {
-    if (s.stage === 8) return paragraph(s.complete ? 'Campaign complete. Expand the fleet or pursue a public listing in Business.' : 'Manage research, launch and contracts in the orbital program below.');
-    if (s.stage === 7) return paragraph('Connect West, Central and East. Keep the premium reservation supplied while all three regions serve usage customers.');
-    if (s.stage === 6) return paragraph(s.campaign.achievements.includes('Second Region') ? 'Enable standby routing, sign the premium reservation and schedule a failover drill.' : 'Connect data centers in two different regions and let both serve usage customers for one billing cycle.');
+  function yardHint() {
+    if (s.incident && !s.incident.resolution) return S.EVENTS[s.incident.id].title + ' · respond at the office or a network relay.';
     if (s.stage === 1) {
-      if (!s.firstSale) {
-        return s.job ? paragraph('The commission is queued. One billing cycle completes it.') :
-          paragraph('Your office can deliver the job without renting a server.') + button('commission', 'Accept $120 commission', 'primary');
-      }
-      if (!st.vps && !underway('vps')) return paragraph('Place a VPS terminal on an empty tile within four tiles of the office. Green sockets indicate a live connection.') + buildButton('vps', 'Select first VPS · $45');
-      const status = s.products.status?.status;
-      if (status === 'ready' && !st.vps) return paragraph('Status Board is ready. Deploy once your VPS is connected.');
-      if (status === 'ready') return button('deploy:status', 'Deploy Status Board', 'primary');
-      if (status === 'building') return paragraph('Status Board is in development. Build work advances automatically. Deploy it when ready.');
-      return button('project:status', 'Build Status Board', 'primary');
+      if (!s.firstSale) return s.job ? 'Commission underway. Delivery pays $120.' : 'Click the starter office to accept your first commission.';
+      if (!s.buildings.some(b => b.type === 'vps')) return 'Press 3 and place a VPS near the office. Press Q to clear your cursor.';
+      if (!s.products.status) return 'Click the office to build Status Board.';
+      return s.products.status.status === 'ready' ? 'Click a connected VPS to deploy Status Board.' : 'Development is underway at the office.';
     }
-    if (s.stage === 2) {
-      return paragraph('Serving customers. A renewal arrives after two consecutive paying cycles. Manage the next release in Business.') + button('tab:business', 'Manage releases');
-    }
-    if (s.stage === 3) {
-      if (st.cpu < 104 && !underway('vps')) return paragraph('A second VPS gives your products and reliability contract room to run together.') + buildButton('vps', 'Select second VPS · $45');
-      const backup = s.products.backup?.status;
-      const report = s.products.reports?.status;
-      if (backup !== 'live' && report !== 'live') {
-        if (backup === 'ready' || report === 'ready') return button('deploy:' + (backup === 'ready' ? 'backup' : 'reports'), 'Deploy second product', 'primary');
-        if (s.job) return paragraph('The development slot is busy. Work advances each billing cycle.');
-        return button('project:backup', 'Build Backup Vault', 'primary');
-      }
-      if (!s.contract && !s.fulfilled.includes('reliability')) return paragraph('Keep enough compute for the contract and at least some customers from each product.') + button('contract:reliability', 'Sign reliability contract', 'primary');
-      return paragraph('Serving both products. Keep the contract supplied for two consecutive cycles.');
-    }
-    if (s.stage === 4) {
-      if (!st.rack && underway('rack')) return paragraph('The rack is under construction. Rented capacity can serve customers during the build.');
-      if (!st.rack) return paragraph('A connected rack costs $320. Raise investment in Business or save product profits.') + actions(buildButton('rack', 'Select rack · $320'), button('tab:business', 'Open Business'));
-      if (s.preferred !== 'owned') return button('priority:owned', 'Route traffic to owned racks', 'primary');
-      return paragraph('Keep enough capacity for at least 90% availability. A cycle must serve more than 52 compute from the rack.');
-    }
-    if (!st.dc && underway('datacenter')) return paragraph('The data center is under construction. Sign your first hosting customer once it is connected.');
-    if (!st.dc) return paragraph('A connected data center costs $1,150 and needs a clear 3 × 2 footprint. Use relays to reach larger yards.') + actions(buildButton('datacenter', 'Select data center · $1,150'), button('tab:business', 'Open Business'));
-    if (!s.contract && !s.fulfilled.includes('hosting')) return button('contract:hosting', 'Sign first hosting customer', 'primary');
-    return paragraph('Profitable data center cycles: ' + Math.min(s.dcRun, 2) + '/2. Keep customer capacity available.');
+    return [
+      '', '', 'Build updates at the office. Deploy at a connected host.',
+      'Build a second product and sign a reliability contract at a host.',
+      'Place a rack and set its routing to owned capacity first.',
+      'Build a data center and sign its hosting contract.',
+      'Open a data center to manage regional routing and failover.',
+      'Manage the three-region fleet at a data center.',
+      s.complete ? 'Campaign complete. Continue operating your fleet.' : 'Click a data center and open Orbit to manage flight missions.'
+    ][s.stage];
   }
 
   function jobCard() {
@@ -196,16 +172,11 @@
     const bars = S.STAGES.map((_, i) => '<span class="' + (s.completed.includes(i + 1) ? 'done' : s.stage === i + 1 ? 'active' : '') + '"></span>').join('');
     const stage = S.STAGES[s.stage - 1];
     const goal = '<section class="card goal"><span class="tag">' + (s.complete ? 'MILESTONE COMPLETE' : 'STAGE ' + String(s.stage).padStart(2, '0') + ' / ' + String(S.STAGES.length).padStart(2, '0')) +
-      '</span><h2>' + escape(stage.name) + '</h2><div class="milestones" aria-hidden="true">' + bars + '</div>' + paragraph(stage.task) +
-      goalAction(st) + '</section>';
+      '</span><h2>' + escape(stage.name) + '</h2><div class="milestones" aria-hidden="true">' + bars + '</div>' + paragraph(stage.task) + '</section>';
     const sites = s.buildings.filter(b => b.buildLeft);
     const construction = sites.length ? card('Under construction', sites.map(b =>
       paragraph(S.TYPES[b.type].name + ' (' + b.x + ', ' + b.y + ') · ' + cycles(b.buildLeft) + ' left')
     ).join('')) : '';
-    const b = s.buildings.find(item => item.id === picked);
-    const inspected = b ? card(S.TYPES[b.type].name, paragraph(facilityStatus(b) +
-      ' · tile ' + b.x + ', ' + b.y + (b.id ? ' · ' + dollars(S.TYPES[b.type].bill) + (b.buildLeft ? '/cycle after completion' : '/cycle') : '')) +
-      (b.id ? paragraph('Hold right mouse on this building to dismantle.') : paragraph('This office anchors your network.'))) : '';
     const c = s.campaign;
     const cloudBills = s.stage < 6 ? 0 : S.Campaign.sites(s, st.online).length * 95 * c.fleet + 600 * c.modules;
     const fixedBills = st.bills + cloudBills + (c.listed ? 100000 : 0);
@@ -213,13 +184,13 @@
       '<div class="split"><span class="metric">' + st.cpu + ' compute online</span><span class="tag">' + dollars(fixedBills) + ' UPCOMING BILLS</span></div>' +
       (s.last ? paragraph('Last settlement: ' + dollars(s.income) + ' income · ' + dollars(s.expense) + ' costs') : paragraph('Builds, customer payments and bills settle automatically.')));
     const entries = s.logs.slice(0, 6).map(event => '<li><span class="tag">C' + event.cycle + '</span><span>' + escape(event.text) + '</span></li>').join('');
-    const lateGame = (s.stage === 8 ? orbitalConsole() : '') + (s.stage >= 6 ? cloudConsole(st) : '');
-    const honors = s.campaign.achievements;
-    return incident() + powerCard() + goal + lateGame + (honors.length ? card('Achievements', paragraph(honors.join(' · '))) : '') + construction + jobCard() + inspected + cycle + card('Activity', '<ul class="ledger">' + entries + '</ul>');
+    const honors = c.achievements;
+    return goal + construction + jobCard() + cycle + card('Activity', '<ul class="ledger">' + entries + '</ul>') +
+      (honors.length ? card('Achievements', paragraph(honors.join(' · '))) : '');
   }
 
   function inventory() {
-    return '<div class="selections"><h2>Inventory</h2>' + paragraph('Select an item, then left-click a clear tile within eight tiles of the player.') +
+    return '<div class="selections">' + paragraph('Select an item, then left-click a clear tile within eight tiles of the player.') +
       '</div>' + S.BUILD.map(type => {
         const spec = S.TYPES[type], locked = s.stage < spec.stage;
         return '<button class="inventory-item type-' + type + (tool === type ? ' active' : '') + '" data-action="equip:' + type + '"' + (locked ? ' disabled' : '') +
@@ -231,14 +202,9 @@
 
   function releaseControls(id, p, st) {
     const access = S.releaseAccess(s, st);
-    const next = 'v' + (p.release + 1);
-    const building = s.job?.kind === 'update' && s.job.id === id;
     const current = 'v' + p.release + ' live · ' + (S.supported(s, p) ?
       '+10% revenue for ' + (S.SUPPORT_WINDOW - s.cycle + p.shippedAt) + ' more billing cycles.' :
       'Ship an update for +10% revenue for ' + S.SUPPORT_WINDOW + ' cycles.');
-    let release = button('update:' + id, 'Develop ' + next, '', Boolean(s.job));
-    if (p.updateReady) release = button('deploy:' + id, 'Deploy ' + next, 'primary');
-    else if (building) release = paragraph(next + ' in development · ' + s.job.left + ' work remaining');
     const modes = [['manual', 'Manual'], ['ship', 'Auto-deploy'], ['full', 'Continuous']];
     const setting = modes.map(([mode, label]) =>
       button('policy:' + id + ':' + mode, label, p.policy === mode ? 'active-filter' : '', mode !== 'manual' && !access[mode])).join('');
@@ -249,22 +215,28 @@
       else if (!access.full) note = 'Reconnect a studio to schedule builds. The lab can still deploy finished updates.';
       else note = 'New build due every ' + S.RELEASE_INTERVAL + ' cycles. Oldest due product gets the next free slot.';
     }
-    return paragraph(current) + release + '<div class="card-actions" aria-label="Release mode">' + setting + '</div>' + (note ? paragraph(note) : '');
+    return paragraph(current) + '<div class="card-actions" aria-label="Release mode">' + setting + '</div>' + (note ? paragraph(note) : '');
   }
 
-  function products(st) {
+  function products(st, role) {
     return Object.entries(S.PRODUCTS).map(([id, spec]) => {
-      const p = s.products[id];
-      let body = paragraph(spec.detail);
-      if (p?.status === 'live') {
-        body += releaseControls(id, p, st);
-        body += paragraph(S.demand(s, id) + ' projected customers · ' + spec.cpu + ' compute each');
-        body += actions(...['Budget', 'Standard', 'Premium'].map((name, i) =>
-          button('price:' + id + ':' + (i + 1), name, p.tier === i + 1 ? 'active-filter' : '')));
-      } else if (p?.status === 'ready') body += button('deploy:' + id, 'Deploy', 'primary');
-      else if (p?.status === 'building') body += paragraph('In development.');
-      else if (!s.firstSale || (id !== 'status' && s.stage < 3)) body += paragraph(id === 'status' ? 'Deliver the starter commission first.' : 'Unlocks at Software portfolio.');
-      else body += button('project:' + id, 'Develop · ' + spec.work + ' work', '', Boolean(s.job));
+      const p = s.products[id], live = p?.status === 'live';
+      const ready = p?.status === 'ready' || p?.updateReady;
+      if (role === 'develop') {
+        if (!p && (!s.firstSale || (id !== 'status' && s.stage < 3))) return '';
+        const next = live ? 'v' + (p.release + 1) : 'v1';
+        if (ready) return card(spec.name, paragraph(next + ' ready for deployment.') + button('carry:' + id, 'Select host for ' + next, 'primary'));
+        if (s.job?.id === id) return '';
+        return card(spec.name, paragraph(spec.detail) + button((live ? 'update:' : 'project:') + id,
+          'Build ' + spec.name + ' ' + next, '', !!s.job));
+      }
+      if (role === 'automation') return live ? card(spec.name, releaseControls(id, p, st)) : '';
+      if (!p) return '';
+      let body = live ? paragraph('v' + p.release + ' live · ' + S.demand(s, id) + ' projected customers') :
+        paragraph(ready ? 'Build ready for deployment.' : 'In development.');
+      if (ready) body += button('deploy:' + id, 'Deploy ' + spec.name + ' v' + (p.release + 1), 'primary');
+      if (live) body += actions(...['Budget', 'Standard', 'Premium'].map((name, i) =>
+        button('price:' + id + ':' + (i + 1), name, p.tier === i + 1 ? 'active-filter' : '')));
       return card(spec.name, body);
     }).join('');
   }
@@ -316,7 +288,7 @@
       dollars(Math.round(c.lastRoundValue)) + '. Each company brings its own customers and infrastructure after integration.') + offers.join(''));
   }
 
-  function business(st) {
+  function hosting(st) {
     const route = card('Capacity routing', paragraph('Online: ' + st.vps + ' rented · ' + st.rack + ' rack · ' + st.dc + ' data center') +
       actions(button('priority:vps', 'VPS first', s.preferred === 'vps' ? 'active-filter' : ''),
         button('priority:owned', 'Owned first', s.preferred === 'owned' ? 'active-filter' : '')));
@@ -325,25 +297,137 @@
         (s.fulfilled.includes(id) ? paragraph(id === 'hosting' ? 'Fulfilled · customer renews while capacity is available.' : 'Fulfilled.') :
           s.contract?.id === id ? paragraph(s.contract.successes + ' / ' + c.cycles + ' consecutive cycles completed.') :
             button('contract:' + id, 'Sign contract', '', Boolean(s.contract))))).join('');
-    const staff = s.stage >= 2 ? card('Team and AI', paragraph(s.staff + ' developers · ' + s.credits + ' AI credits · ' + st.dev + ' base work/cycle') +
+    return route + contracts;
+  }
+
+  function team(st) {
+    return s.stage >= 2 ? card('Team and AI', paragraph(s.staff + ' developers · ' + s.credits + ' AI credits · ' + st.dev + ' base work/cycle') +
       paragraph('AI spends one prepaid credit per extra work unit, up to ' + S.AI_WORK_LIMIT + ' per cycle.') +
       (s.last?.aiCreditsUsed ? paragraph('Last cycle · ' + s.last.aiCreditsUsed + ' AI work · ' + s.last.aiCreditsUsed + (s.last.aiCreditsUsed === 1 ? ' credit spent' : ' credits spent')) : '') +
       (s.ai && !s.credits ? paragraph('Out of AI credits. Your team continues at its own pace.') : '') +
       actions(button('hire', 'Hire · $48/cycle', '', s.staff >= 3), button('reduce', 'Release developer', '', !s.staff),
         button('credits', 'Buy 3 AI credits · $30'), button('ai', s.ai ? 'AI enabled' : 'AI paused', s.ai ? 'active-filter' : ''))) : '';
+  }
+
+  function accounts() {
     const entries = s.last?.rows.map(row => '<li><span class="tag">' + dollars(row.value) + '</span><span>' + escape(row.name + ' · ' + row.detail) + '</span></li>').join('');
-    const ledger = entries ? card('Last settlement', '<ul class="ledger">' + entries + '</ul>') : '';
-    return '<div class="selections"><h2>Business</h2>' + paragraph('Manage products, funding, and infrastructure.') + '</div>' +
-      (s.deployments ? card('Release skills', paragraph(s.deployments + ' versions shipped across your products.') +
-        paragraph('Auto-deploy · ' + S.AUTO_SHIP + ' deployments and a connected test lab.') +
-        paragraph('Continuous delivery · ' + S.AUTO_BUILD + ' deployments, a connected lab and a dev studio.')) : '') +
-      products(st) + route + contracts + staff + fundraising() + dealRoom() + (s.firstSale ? card('Commission work', paragraph('Earn $68 from a small local commission, useful when cash runs low.') +
-      button('commission', 'Accept commission', '', Boolean(s.job))) : '') + ledger;
+    return card('Company accounts', paragraph('Founder ownership ' + s.founder.toFixed(1) + '% · ' + s.rounds + ' funding rounds') +
+      paragraph('Income ' + dollars(s.income) + ' · Costs ' + dollars(s.expense))) +
+      (entries ? card('Last settlement', '<ul class="ledger">' + entries + '</ul>') : '');
+  }
+
+  function sections(b) {
+    if (b.type === 'office') return ['Work', ...(s.stage >= 2 ? ['Team', 'Finance'] : []), ...(s.incident ? ['Incident'] : [])];
+    if (b.type === 'studio') return ['Work', 'Team'];
+    if (b.type === 'lab') return ['Automation'];
+    if (S.TYPES[b.type].cpu) return ['Deploy', 'Network', ...(b.type === 'datacenter' ? ['Power', ...(s.stage >= 6 ? ['Regions'] : []), ...(s.stage === 8 ? ['Orbit'] : [])] : [])];
+    if (b.type === 'relay') return ['Network', ...(s.incident ? ['Incident'] : [])];
+    return ['Power'];
+  }
+
+  function facilityBody(b, st) {
+    if (b.buildLeft) return paragraph('Construction finishes in ' + cycles(b.buildLeft) + '.');
+    if (!net.online.has(b.id)) return paragraph(net.grid.unpowered.has(b.id) ?
+      'Build and connect a power station to bring this data center online.' : 'Connect this facility to the office using network relays.') + (b.type === 'datacenter' ? powerCard() : '');
+    switch (siteSection) {
+      case 'Work': return jobCard() + (b.type === 'office' ? button('commission', 'Accept $' + (s.firstSale ? 68 : 120) + ' commission', '', !!s.job) : '') + products(st, 'develop');
+      case 'Team': return team(st);
+      case 'Finance': return fundraising() + dealRoom();
+      case 'Incident': return incident();
+      case 'Automation': return paragraph(s.deployments + ' releases shipped. Auto-deploy needs two releases and a test lab. Continuous delivery needs four releases and a studio.') + products(st, 'automation');
+      case 'Deploy': return products(st, 'deploy') || paragraph('Start a product at the office. Its builds will appear here for deployment.');
+      case 'Network': return hosting(st);
+      case 'Power': return powerCard();
+      case 'Regions': return cloudConsole(st);
+      case 'Orbit': return orbitalConsole();
+    }
+  }
+
+  function chooseSite(b, section = '') {
+    picked = b?.id ?? null;
+    siteSection = section;
+    palette = false; releaseInHand = null;
+    $('reports').hidden = true;
+    $('site-body').scrollTop = 0;
+    refresh();
+  }
+
+  function openPalette() {
+    if (map) toggleMap();
+    picked = null; releaseInHand = null; tool = null;
+    palette = !palette;
+    $('reports').hidden = true;
+    $('site-body').scrollTop = 0;
+    refresh();
+  }
+
+  function nextFieldTask() {
+    const office = s.buildings[0];
+    if (s.incident && !s.incident.resolution) return { b: office, label: 'Respond to incident', section: 'Incident' };
+    const ready = Object.entries(s.products).find(([,p]) => p.status === 'ready' || p.updateReady);
+    const host = ready && s.buildings.find(b => S.isDeploymentHost(b, net.online));
+    if (host) return { b: host, label: 'Deploy ' + S.PRODUCTS[ready[0]].name, section: 'Deploy', action: 'deploy:' + ready[0] };
+    if (!s.firstSale && !s.job) return { b: office, label: 'Accept $120 commission', section: 'Work', action: 'commission' };
+    if (s.firstSale && !s.products.status && !s.job) return { b: office, label: 'Build Status Board', section: 'Work', action: 'project:status' };
+    if (s.job) return { b: office, label: 'Work remaining · ' + s.job.left, section: 'Work' };
+    return null;
+  }
+
+  function refreshField(st) {
+    const b = s.buildings.find(item => item.id === picked);
+    if (!b) picked = null;
+    const bench = $('workbench');
+    bench.hidden = !!map || (!b && !palette);
+    $('world').classList.toggle('deploying', !!releaseInHand);
+    $('reports-button').setAttribute('aria-expanded', String(!$('reports').hidden));
+    $('yard-goal').innerHTML = '<strong>' + escape(S.STAGES[s.stage - 1].name) + '</strong>' + escape(yardHint());
+    fieldTask = nextFieldTask();
+    if (fieldTask) $('field-task').textContent = fieldTask.label;
+    if (!bench.hidden) {
+      const options = b && !b.buildLeft && net.online.has(b.id) ? sections(b) : [];
+      if (!options.includes(siteSection)) siteSection = options[0] || '';
+      $('site-title').textContent = palette ? 'Build equipment' : S.TYPES[b.type].name;
+      $('site-status').textContent = palette ? 'Construction' : facilityStatus(b) + ' · ' + b.x + ' / ' + b.y;
+      $('site-sections').innerHTML = options.length < 2 ? '' : options.map(name =>
+        '<button data-action="section:' + name + '" aria-pressed="' + (name === siteSection) + '">' + name + '</button>').join('');
+      const body = $('site-body'), pos = body.scrollTop;
+      body.innerHTML = palette ? inventory() : facilityBody(b, st);
+      body.scrollTop = pos;
+    }
+    positionField();
+  }
+
+  function positionField() {
+    const w = canvas.clientWidth, h = canvas.clientHeight, z = view.zoom;
+    const px = x => w / 2 + (x - view.x) * z;
+    const py = y => h / 2 + (y - view.y) * z;
+    const badge = $('field-task'), outline = $('site-outline'), bench = $('workbench');
+    badge.hidden = !fieldTask || !!map || !!tool || !!releaseInHand || palette || picked !== null || !$('reports').hidden;
+    if (!badge.hidden) {
+      const b = fieldTask.b, size = S.dimensions(b.type, b.rotation);
+      badge.style.left = px(b.x + size.w / 2) + 'px'; badge.style.top = (py(b.y) - 18) + 'px';
+    }
+    const b = picked === null ? null : s.buildings.find(item => item.id === picked);
+    outline.hidden = !b || !!map;
+    if (bench.hidden) return;
+    let x = 12, y = 85;
+    if (b) {
+      const size = S.dimensions(b.type, b.rotation);
+      outline.style.left = px(b.x) + 'px'; outline.style.top = py(b.y) + 'px';
+      outline.style.width = size.w * z + 'px'; outline.style.height = size.h * z + 'px';
+      const right = px(b.x + size.w) + 12;
+      x = right + bench.offsetWidth < w ? right : px(b.x) - bench.offsetWidth - 12;
+      y = py(b.y) - 12;
+    }
+    bench.style.left = S.clamp(x, 8, w - bench.offsetWidth - 8) + 'px';
+    bench.style.top = S.clamp(y, 47, h - bench.offsetHeight - 8) + 'px';
   }
 
   function refresh() {
     net = S.network(s);
     const st = S.stats(s);
+    const release = s.products[releaseInHand];
+    if (!release || (release.status !== 'ready' && !release.updateReady)) releaseInHand = null;
     $('company-label').textContent = s.companyName;
     $('company-label').title = s.companyName;
     $('bank').textContent = dollars(s.bank); $('bank').classList.toggle('bad', s.bank < 0);
@@ -361,10 +445,11 @@
         '" title="' + escape(spec.key + ' ' + spec.name + (locked ? ' · locked' : ' · ' + dollars(spec.price))) +
         '"><kbd>' + spec.key + '</kbd><span class="symbol" aria-hidden="true">' + SYMBOLS[type] + '</span></button>';
     }).join('');
-    $('selection-hint').textContent = tool ? S.TYPES[tool].name + ' · ' + dollars(S.TYPES[tool].price) + (S.STATIONS.includes(tool) ? ' · ' + (S.TYPES[tool].reputationCost ? '−' + S.TYPES[tool].reputationCost + ' reputation' : 'Reputation neutral') : '') + ' · ' + cycles(S.buildCycles(tool)) + ' · Left click place · Q clear' : 'Select equipment to build';
+    $('selection-hint').textContent = releaseInHand ? S.PRODUCTS[releaseInHand].name + ' · Click a connected host to deploy · Q clear' : tool ? S.TYPES[tool].name + ' · ' + dollars(S.TYPES[tool].price) + (S.STATIONS.includes(tool) ? ' · ' + (S.TYPES[tool].reputationCost ? '−' + S.TYPES[tool].reputationCost + ' reputation' : 'Reputation neutral') : '') + ' · ' + cycles(S.buildCycles(tool)) + ' · Left click place · Q clear' : 'Click a facility to work · E to build';
     const pos = panel.scrollTop;
-    panel.innerHTML = opened === 'build' ? inventory() : opened === 'business' ? business(st) : operations(st);
-    for (const progress of panel.querySelectorAll('[data-width]')) progress.style.width = progress.dataset.width + '%';
+    refreshField(st);
+    panel.innerHTML = opened === 'business' ? accounts() : operations(st);
+    for (const progress of document.querySelectorAll('[data-width]')) progress.style.width = progress.dataset.width + '%';
     panel.scrollTop = pos;
     nextMini = 0;
   }
@@ -375,6 +460,7 @@
     if (!S.BUILD.includes(type)) return;
     if (s.stage < spec.stage) return toast('Unlocks at ' + S.STAGES[spec.stage - 1].name + '.', false);
     if (map) toggleMap();
+    palette = false; releaseInHand = null; picked = null; $('reports').hidden = true;
     tool = !fresh && tool === type ? null : type;
     rotation = 0;
     refresh();
@@ -411,7 +497,7 @@
           break;
         }
         save();
-        if (s.incident) toast(S.EVENTS[s.incident.id].title + ' · respond in Operations before settlement.', false);
+        if (s.incident) toast(S.EVENTS[s.incident.id].title + ' · respond at the office or a relay.', false);
       }
     }
     clockState();
@@ -425,12 +511,15 @@
     $('field-label').children[1].textContent = map ? 'WORLD MAP' : 'FOUNDERS YARD';
     canvas.classList.toggle('mapping', Boolean(map));
     mapDrag = null; mining = null; lastHover = '';
+    $('yard-goal').hidden = !!map;
+    chooseSite(null);
     nextMini = 0;
   }
 
   function home() {
     focusPlayer = true;
     view = { ...s.player, zoom: 36 };
+    chooseSite(null);
     if (map) toggleMap();
   }
 
@@ -439,6 +528,22 @@
     switch (action) {
       case 'pause': advanceClock(); running = !running; save(); refresh(); return clockState();
       case 'speed': advanceClock(); speed = speed === 4 ? 1 : speed * 2; save(); refresh(); return clockState();
+      case 'close-site': return chooseSite(null);
+      case 'inventory': return openPalette();
+      case 'section': siteSection = arg; $('site-body').scrollTop = 0; return refresh();
+      case 'reports': {
+        const show = $('reports').hidden;
+        chooseSite(null);
+        $('reports').hidden = !show;
+        return refresh();
+      }
+      case 'field-task': {
+        if (!fieldTask) return;
+        const { b, section, action } = fieldTask;
+        chooseSite(b, section);
+        if (action) handle(action);
+        return;
+      }
       case 'tab': return tab(arg);
       case 'equip': return equip(arg);
       case 'map': return toggleMap();
@@ -449,13 +554,19 @@
       case 'confirm-reset':
         $('reset-dialog').close(); $('help-dialog').close();
         s = S.create(); lastClock = performance.now(); running = true; elapsed = 0; speed = 1; tool = null; picked = null;
-        home(); tab('ops'); requestCompanyName(); return save();
+        home(); chooseSite(null); tab('ops'); requestCompanyName(); return save();
       case 'campaign': return commit(S.campaignOrder(s, arg, n));
       case 'commission': return commit(S.commission(s));
       case 'project': return commit(S.startProduct(s, arg));
       case 'update': return commit(S.startUpdate(s, arg));
       case 'policy': return commit(S.setPolicy(s, arg, n));
-      case 'deploy': return commit(S.deploy(s, arg));
+      case 'carry': {
+        chooseSite(null);
+        releaseInHand = arg;
+        tool = null;
+        return refresh();
+      }
+      case 'deploy': return commit(S.deploy(s, arg, picked));
       case 'contract': return commit(S.sign(s, arg));
       case 'price': return commit(S.price(s, arg, Number(n)));
       case 'priority':
@@ -519,8 +630,13 @@
     }
     const { x, y } = cursor();
     const b = S.objectAt(s, x, y);
-    if (event.button === 0 && tool) commit(S.build(s, tool, x, y, rotation));
-    else if (event.button === 0) { picked = b?.id ?? null; tab('ops'); }
+    if (event.button === 0 && releaseInHand) {
+      if (!S.isDeploymentHost(b, net.online)) return toast('Choose a completed, connected VPS, rack or powered data center.', false);
+      const id = releaseInHand;
+      chooseSite(b, 'Deploy');
+      handle('deploy:' + id);
+    } else if (event.button === 0 && tool) commit(S.build(s, tool, x, y, rotation));
+    else if (event.button === 0) chooseSite(b);
     else if (event.button === 2 && b && b.type !== 'office') mining = { id: b.id, end: performance.now() + 400 };
   });
   window.addEventListener('pointerup', event => {
@@ -535,6 +651,7 @@
       focusPlayer = false;
       view.x = cell.x + 0.5; view.y = cell.y + 0.5;
       toggleMap();
+      chooseSite(S.objectAt(s, cell.x, cell.y));
     }
   });
   canvas.addEventListener('pointercancel', () => { mining = null; mapDrag = null; });
@@ -556,6 +673,7 @@
   window.addEventListener('keydown', event => {
     if (document.querySelector('dialog[open]') || event.ctrlKey || event.metaKey) return;
     if (movement.has(event.code)) {
+      if (picked !== null || palette) chooseSite(null);
       event.preventDefault();
       keys.add(event.code);
       return;
@@ -567,15 +685,15 @@
       return;
     }
     if (event.code === 'KeyM' || (event.code === 'Tab' && !event.shiftKey)) { event.preventDefault(); toggleMap(); }
-    if (event.code === 'KeyE') { event.preventDefault(); if (map) toggleMap(); tab(opened === 'build' ? 'ops' : 'build'); }
+    if (event.code === 'KeyE') { event.preventDefault(); openPalette(); }
     if (event.code === 'Pause') { event.preventDefault(); handle('pause'); }
     if (event.code === 'F9') { event.preventDefault(); home(); }
     if (event.code === 'AltLeft' || event.code === 'AltRight') { event.preventDefault(); labels = !labels; }
     if (event.code === 'Escape') {
       event.preventDefault();
       if (map) toggleMap();
-      else if (tool) { tool = null; refresh(); }
-      else if (opened !== 'ops') tab('ops');
+      else if (picked !== null || palette || !$('reports').hidden) chooseSite(null);
+      else if (tool || releaseInHand) { tool = null; releaseInHand = null; refresh(); }
       else handle('help');
     }
     if ((event.code === 'KeyQ' || event.code === 'KeyR') && !map) {
@@ -583,7 +701,7 @@
       const cell = cursor();
       const b = cell && S.objectAt(s, cell.x, cell.y);
       if (event.code === 'KeyQ') {
-        if (tool) { tool = null; refresh(); }
+        if (tool || releaseInHand) { tool = null; releaseInHand = null; refresh(); }
         else if (b && b.type !== 'office') { equip(b.type, true); rotation = b.rotation; }
       } else {
         const direction = event.shiftKey ? -1 : 1;
@@ -635,11 +753,15 @@
     let hover = '', validity = null;
     if (cell && S.terrain(cell.x, cell.y) !== 'edge') {
       const b = S.objectAt(s, cell.x, cell.y);
-      if (tool) {
+      if (releaseInHand) {
+        const canDeploy = S.isDeploymentHost(b, net.online);
+        validity = { ok: !!canDeploy };
+        hover = canDeploy ? 'Deploy ' + S.PRODUCTS[releaseInHand].name + ' via ' + S.TYPES[b.type].name : 'Choose a connected host';
+      } else if (tool) {
         validity = S.placement(s, tool, cell.x, cell.y, rotation);
         hover = (tool === 'datacenter' && s.stage >= 6 ? S.Campaign.regionOf(cell.x) + ' region · ' : '') + validity.message;
       } else if (b) {
-        hover = mining?.id === b.id ? 'Dismantling…' : S.TYPES[b.type].name + ' · ' + facilityStatus(b);
+        hover = mining?.id === b.id ? 'Dismantling…' : S.TYPES[b.type].name + ' · ' + facilityStatus(b) + ' · Click to manage';
       }
     }
     if (lastHover !== hover) {
@@ -647,7 +769,8 @@
       info.hidden = !hover; info.textContent = hover;
       lastHover = hover;
     }
-    W.draw(canvas, s, map || view, { map: Boolean(map), network: net, view, facing, labels, pointer: cell, tool, rotation, placement: validity });
+    positionField();
+    W.draw(canvas, s, map || view, { map: Boolean(map), network: net, view, facing, labels, deploying: !!releaseInHand, pointer: cell, tool, rotation, placement: validity });
     if (now > nextMini) {
       W.minimap(mini, s, canvas, view, net);
       $('coords').textContent = Math.floor(s.player.x) + ' / ' + Math.floor(s.player.y) + ' · C' + s.cycle;

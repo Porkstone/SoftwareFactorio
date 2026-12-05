@@ -282,7 +282,14 @@
       dot(g, s.player.x, s.player.y, Math.max(3.5 / scale, .28), '#f0ffe2');
     } else {
       g.scale(1 / TILE, 1 / TILE);
-      for (const b of s.buildings) facility(g, b, net.online.has(b.id), time);
+      for (const b of s.buildings) {
+        facility(g, b, net.online.has(b.id), time);
+        if (options.deploying && S.isDeploymentHost(b, net.online)) {
+          const size = S.dimensions(b.type, b.rotation);
+          g.strokeStyle = '#c9ff99'; g.lineWidth = 2.5;
+          g.strokeRect(b.x * TILE + 1, b.y * TILE + 1, size.w * TILE - 2, size.h * TILE - 2);
+        }
+      }
       const px = s.player.x * TILE, py = s.player.y * TILE;
       g.fillStyle = '#1b2521a0'; g.fillRect(px - 7, py + 3, 14, 7);
       g.fillStyle = '#25362d'; g.fillRect(px - 5, py + 3, 10, 6);
