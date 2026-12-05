@@ -4,13 +4,13 @@ A single-player software factory game. Build sellable products, decide how to fu
 
 ## Play on Windows
 
-Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.6.1/SoftwareFactorio-Setup-0.6.1-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
+Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.6.2/SoftwareFactorio-Setup-0.6.2-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
 
 The Windows installer is unsigned. Windows may show a publisher prompt.
 
 ## Play on an M1 MacBook Air
 
-On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.6.1/SoftwareFactorio-0.6.1-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
+On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.6.2/SoftwareFactorio-0.6.2-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
 
 This prototype is ad-hoc signed. If macOS asks for approval because Apple has not notarized it, try opening the app once, then choose **System Settings → Privacy & Security → Open Anyway**. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
 
@@ -44,7 +44,7 @@ Pay the purchase price when placing equipment. Each site reserves its footprint 
 
 ### Electricity and reputation
 
-The utility grid powers the oldest data center in your yard. For each additional data center, finish one power station within reach of the office network. Stations can serve any region. If supply falls, the oldest connected expansion sites get power first. An unpowered site still pays upkeep and provides zero compute or regional service. This rule also applies when loading an existing yard.
+The utility grid powers the oldest data center in your yard. For each additional data center, finish one power station within reach of the office network. Stations can serve any region. If supply falls, the oldest connected expansion sites get power first. A flashing yellow lightning bolt marks each data center waiting for power on the field and world map. The bolt stays steady with reduced motion enabled. An unpowered site still pays upkeep and provides zero compute or regional service. This rule also applies when loading an existing yard.
 
 | Power station | Build price | Upkeep per cycle | Reputation cost while online |
 | --- | ---: | ---: | ---: |

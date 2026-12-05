@@ -3,6 +3,7 @@
   const S = root.SoftwareFactorio;
   const TILE = 36, MAP_TILE = 6;
   const floor = Math.floor;
+  const reducedMotion = root.matchMedia('(prefers-reduced-motion: reduce)');
   const terrainColors = {
     grass: ['#405b42', '#435f45', '#3d573e', '#3f5b43'],
     yard: ['#687268', '#69766a', '#626d64', '#657368'],
@@ -218,6 +219,20 @@
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = color; g.fill();
   }
 
+  function powerWarning(g, x, y, radius, brightness) {
+    g.save();
+    g.translate(x, y);
+    g.scale(radius, radius);
+    dot(g, 0, 0, 1, '#272316');
+    g.globalAlpha = brightness;
+    g.fillStyle = '#ffdf38';
+    g.beginPath();
+    g.moveTo(.4, -.84); g.lineTo(-.57, .13); g.lineTo(-.08, .13);
+    g.lineTo(-.36, .84); g.lineTo(.58, -.16); g.lineTo(.1, -.16);
+    g.closePath(); g.fill();
+    g.restore();
+  }
+
   function draw(canvas, s, camera, options) {
     ensureRasters();
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -311,6 +326,15 @@
         const labelWidth = g.measureText(label).width;
         g.fillStyle = '#172520df'; g.fillRect(screenX - labelWidth / 2 - 3, screenY - 10, labelWidth + 6, 13);
         g.fillStyle = b.buildLeft ? '#f3c476' : net.online.has(b.id) ? '#e9f4dd' : '#ffac95'; g.fillText(label, screenX, screenY);
+      }
+    }
+    if (net.grid.unpowered.size) {
+      const brightness = reducedMotion.matches ? 1 : .7 + .3 * Math.cos(time * 2 * Math.PI);
+      const radius = Math.max(7, Math.min(15, scale * .48));
+      for (const b of s.buildings) {
+        if (!net.grid.unpowered.has(b.id)) continue;
+        const [x, y] = center(b);
+        powerWarning(g, x * scale + ox, y * scale + oy, radius, brightness);
       }
     }
   }
