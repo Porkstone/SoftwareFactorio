@@ -177,7 +177,9 @@
   function jobCard() {
     if (!s.job) return '';
     const name = s.job.kind === 'commission' ? 'Software commission' : s.job.kind === 'research' ? S.Campaign.research[s.job.id].name : S.PRODUCTS[s.job.id].name;
-    return card(name, paragraph(s.job.left + ' build work remaining · ' + S.stats(s).dev + ' work per cycle') +
+    const work = S.jobWork(s);
+    const forecast = 'Next cycle · ' + work.team + ' team work' + (work.ai ? ' + ' + work.ai + ' AI work (' + work.ai + (work.ai === 1 ? ' credit)' : ' credits)') : '');
+    return card(name, paragraph(s.job.left + ' work remaining') + paragraph(forecast) +
       '<div class="progress" aria-hidden="true"><div data-width="' + Math.round(100 * (1 - s.job.left / s.job.total)) + '"></div></div>');
   }
 
@@ -303,8 +305,11 @@
           s.contract?.id === id ? paragraph(s.contract.successes + ' / ' + c.cycles + ' consecutive cycles completed.') :
             button('contract:' + id, 'Sign contract', '', Boolean(s.contract))))).join('');
     const staff = s.stage >= 2 ? card('Team and AI', paragraph(s.staff + ' developers · ' + s.credits + ' AI credits · ' + st.dev + ' base work/cycle') +
+      paragraph('AI spends one prepaid credit per extra work unit, up to ' + S.AI_WORK_LIMIT + ' per cycle.') +
+      (s.last?.aiCreditsUsed ? paragraph('Last cycle · ' + s.last.aiCreditsUsed + ' AI work · ' + s.last.aiCreditsUsed + (s.last.aiCreditsUsed === 1 ? ' credit spent' : ' credits spent')) : '') +
+      (s.ai && !s.credits ? paragraph('Out of AI credits. Your team continues at its own pace.') : '') +
       actions(button('hire', 'Hire · $48/cycle', '', s.staff >= 3), button('reduce', 'Release developer', '', !s.staff),
-        button('credits', 'Buy AI credits · $30'), button('ai', s.ai ? 'AI enabled' : 'AI paused', s.ai ? 'active-filter' : ''))) : '';
+        button('credits', 'Buy 3 AI credits · $30'), button('ai', s.ai ? 'AI enabled' : 'AI paused', s.ai ? 'active-filter' : ''))) : '';
     const entries = s.last?.rows.map(row => '<li><span class="tag">' + dollars(row.value) + '</span><span>' + escape(row.name + ' · ' + row.detail) + '</span></li>').join('');
     const ledger = entries ? card('Last settlement', '<ul class="ledger">' + entries + '</ul>') : '';
     return '<div class="selections"><h2>Business</h2>' + paragraph('Manage products, funding, and infrastructure.') + '</div>' +

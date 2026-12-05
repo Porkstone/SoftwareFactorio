@@ -50,6 +50,7 @@
     cooling: { title: 'Cooling fault', detail: 'Owned equipment needs a short maintenance window.', impact: 'Some owned capacity may be unavailable.', fix: 'Approve emergency repairs', cost: 36, loss: 54, reduced: 7, pool: 'owned' }
   };
   const WAGE = 48, CREDIT_COST = 30, SAVE = 4;
+  const AI_WORK_LIMIT = 3;
   const VALUATION_CYCLES = 5;
   const AUTO_SHIP = 2, AUTO_BUILD = 4, RELEASE_INTERVAL = 4, SUPPORT_WINDOW = 5;
   const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
@@ -445,6 +446,13 @@
     return cap;
   }
 
+  function jobWork(s, capacity = incidentEffects(s, stats(s))) {
+    const remaining = s.job?.left ?? 0;
+    const team = Math.min(remaining, capacity.dev);
+    const ai = s.ai ? Math.min(remaining - team, s.credits, AI_WORK_LIMIT) : 0;
+    return { team, ai };
+  }
+
   function closeCycle(s) {
     const base = stats(s), cap = incidentEffects(s, { ...base });
     const access = releaseAccess(s, base);
@@ -456,9 +464,12 @@
     }
     let income = 0, need = 0, servedTotal = 0, rackService = 0, productSales = 0, renewal = false;
     const rows = [];
+    let aiCreditsUsed = 0;
     if (s.job) {
-      if (s.ai && s.credits > 0 && s.job.left > cap.dev) { s.credits--; cap.dev += 3; }
-      s.job.left = Math.max(0, s.job.left - cap.dev);
+      const work = jobWork(s, cap);
+      aiCreditsUsed = work.ai;
+      s.credits -= aiCreditsUsed;
+      s.job.left -= work.team + work.ai;
       if (s.job.left === 0) {
         if (s.job.kind === 'commission') {
           income += s.job.pay; s.firstSale = true;
@@ -543,7 +554,7 @@
     if (s.profitHistory.length > VALUATION_CYCLES) s.profitHistory.shift();
     s.profitRun = profit > 0 ? s.profitRun + 1 : 0;
     s.dcRun = profit > 0 && base.dc > 0 ? s.dcRun + 1 : 0;
-    s.last = { profit, reliability, rackService, productSales, renewal, need, servedTotal, rows };
+    s.last = { profit, reliability, rackService, productSales, renewal, need, servedTotal, rows, aiCreditsUsed };
     log(s, 'Cycle settled: ' + (profit >= 0 ? '+' : '−') + '$' + Math.abs(profit) + ' operating balance.');
     if (s.stage >= 6) {
       if (productSales && expansion.threeRegions) Campaign.award(s.campaign, 'A Place for Everyone');
@@ -590,7 +601,7 @@
   const api = { Campaign, campaignOrder, WIDTH, HEIGHT, REACH, LINK, TYPES, BUILD, STATIONS, PRODUCTS, CONTRACTS, STAGES, EVENTS,
     WAGE, CREDIT_COST, SAVE, clamp, terrain, dimensions, objectAt, network, create, stats, demand, placement,
     build, buildCycles, remove, rotate, commission, startProduct, deploy, price, sign, hire, buyCredits, makePitch, takePitch,
-    resolve, closeCycle, log, restore, startUpdate, setPolicy, supported, releaseAccess, valuation,
+    resolve, closeCycle, log, restore, startUpdate, setPolicy, supported, releaseAccess, valuation, jobWork, AI_WORK_LIMIT,
     AUTO_SHIP, AUTO_BUILD, RELEASE_INTERVAL, SUPPORT_WINDOW };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SoftwareFactorio = api;

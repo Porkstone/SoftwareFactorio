@@ -4,13 +4,13 @@ A single-player software factory game. Build sellable products, decide how to fu
 
 ## Play on Windows
 
-Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.6.2/SoftwareFactorio-Setup-0.6.2-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
+Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.6.3/SoftwareFactorio-Setup-0.6.3-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
 
 The Windows installer is unsigned. Windows may show a publisher prompt.
 
 ## Play on an M1 MacBook Air
 
-On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.6.2/SoftwareFactorio-0.6.2-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
+On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.6.3/SoftwareFactorio-0.6.3-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
 
 This prototype is ad-hoc signed. If macOS asks for approval because Apple has not notarized it, try opening the app once, then choose **System Settings → Privacy & Security → Open Anyway**. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
 
@@ -24,6 +24,8 @@ On the built-in trackpad, scroll with two fingers to zoom and click to place equ
 4. Follow the Operations milestone and open **Business** to manage products, sign contracts, hire a developer, buy AI credits, or pitch investors.
 
 A cycle takes 28 seconds at 1×. Switch to 2× or 4× or pause using the controls above the map. Time advances while the game is open. The field manual pauses it, and closing the game saves the remaining time. Incidents give you one cycle to respond before their effects settle.
+
+AI credits cost $30 for a pack of three. Each cycle your team works first. AI spends one credit per extra unit of development or research, up to three per cycle. The active job shows the expected spend, and Business shows your remaining balance and the last cycle’s usage.
 
 ### Fundraising
 
