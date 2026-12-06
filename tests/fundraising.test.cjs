@@ -65,3 +65,62 @@ test('older saves recover consecutive settlement records and preserve outstandin
   s.logs = s.logs.filter(e => e.cycle !== s.cycle - 3);
   assert.deepEqual(S.restore(s).profitHistory, expected.slice(-2));
 });
+
+test('office renovations are local, paid once, stay operational, and survive reload', () => {
+  let s = S.create(42);
+  delete s.buildings[0].level;
+  s = S.restore(s);
+  assert.equal(s.buildings[0].level, 0);
+  assert.equal(S.upgradeOffice(s).ok, false);
+  s.bank = 10000;
+  s.player.x += 20;
+  assert.equal(S.upgradeOffice(s).ok, false);
+  assert.equal(s.bank, 10000);
+  s.player.x -= 20;
+  for (const [index, tier] of S.OFFICE_TIERS.entries()) {
+    if (!index) continue;
+    const bank = s.bank;
+    assert.ok(S.upgradeOffice(s).ok);
+    assert.equal(S.upgradeOffice(s).ok, false);
+    assert.equal(s.bank, bank - tier.cost);
+    for (let i = 0; i < tier.cycles; i++) {
+      s = S.restore(JSON.parse(JSON.stringify(s)));
+      assert.equal(s.buildings[0].level, index - 1);
+      assert.equal(s.buildings[0].renovationLeft, tier.cycles - i);
+      assert.ok(S.network(s).online.has(0));
+      S.closeCycle(s);
+    }
+    assert.equal(s.buildings[0].level, index);
+  }
+  assert.equal(S.upgradeOffice(s).ok, false);
+});
+
+test('better offices improve new quotes, preserve signed terms and offer larger rounds even at 15×', () => {
+  const s = Object.assign(S.create(41), { stage:3, bank:5000, profitHistory:[40,-20,20,30,30], last:{productSales:2, profit:30} });
+  assert.ok(S.makePitch(s).ok);
+  const initial = structuredClone(s.pitch);
+  assert.equal(initial.length, 2);
+  assert.ok(S.upgradeOffice(s).ok);
+  S.closeCycle(s); S.closeCycle(s);
+  assert.deepEqual(s.pitch, initial);
+  s.pitch = null;
+  s.profitHistory = [40,-20,20,30,30]; s.last = {productSales:2, profit:30};
+  for (let level = 1; level < S.OFFICE_TIERS.length; level++) {
+    s.buildings[0].level = level;
+    assert.ok(S.makePitch(s).ok);
+    const [patient, expansion, syndicate] = s.pitch;
+    assert.equal(patient.cash, initial[0].cash);
+    assert.equal(patient.preMoney, (12.5 + Math.min(level, 2.5)) * 100);
+    assert.ok(patient.share < initial[0].share);
+    assert.equal(syndicate.cash, Math.round(expansion.cash * (1 + level * .25)));
+    assert.equal(syndicate.share, 100 * syndicate.cash / (syndicate.preMoney + syndicate.cash));
+    s.pitch = null;
+  }
+  s.profitHistory = [20,20,20,20,20];
+  assert.equal(S.valuation(s).multiple, 15);
+  assert.ok(S.makePitch(s).ok);
+  const offer = s.pitch[2], bank = s.bank;
+  assert.ok(S.takePitch(s, 2).ok);
+  assert.equal(s.bank, bank + offer.cash);
+  assert.equal(s.campaign.lastRoundValue, offer.preMoney + offer.cash);
+});

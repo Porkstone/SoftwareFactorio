@@ -110,6 +110,62 @@
     g.restore(); dot(g, x, y, 1.8, '#c6d2b7');
   }
 
+  const officeTrim = ['#d9b66f', '#a7d2ba', '#97cfdf', '#eaca87'];
+
+  function glassWing(g, x, y, width, floors, trim) {
+    // A shallow roof and a shaded return give each glazed floor depth at yard zoom.
+    const height = floors * 10;
+    g.fillStyle = '#182e33'; g.fillRect(x + 3, y + 4, width, height + 6);
+    g.fillStyle = '#a8b8ae'; g.fillRect(x, y, width, 6);
+    g.fillStyle = '#5c7778'; g.fillRect(x + 2, y + 1, width - 5, 3);
+    for (let row = 0; row < floors; row++) {
+      const top = y + 6 + row * 10;
+      g.fillStyle = '#23444c'; g.fillRect(x, top, width, 10);
+      for (let col = 2; col < width - 4; col += 8) {
+        const pane = Math.min(6, width - 3 - col);
+        g.fillStyle = (col + row) % 3 ? '#6099aa' : '#7eb4b9';
+        g.fillRect(x + col, top + 1, pane, 7);
+        g.fillStyle = '#a9d9cf'; g.fillRect(x + col, top + 1, 2, 5);
+      }
+      g.fillStyle = trim; g.fillRect(x, top + 9, width, 1);
+    }
+    g.fillStyle = '#33525a'; g.fillRect(x + width - 3, y + 5, 3, height + 1);
+  }
+
+  function renovatedOffice(g, level) {
+    const trim = officeTrim[level];
+    g.fillStyle = '#223736'; g.fillRect(2, 2, 104, 68);
+    g.fillStyle = '#89968a'; g.fillRect(4, 4, 100, 64);
+    g.fillStyle = '#b6b9a6'; g.fillRect(44, 45, 21, 24);
+    if (level === 1) {
+      glassWing(g, 9, 19, 89, 2, trim);
+      // The demo room has a lit projection wall and a table visible through the glass.
+      g.fillStyle = '#173f46'; g.fillRect(16, 29, 24, 13);
+      g.fillStyle = '#cef1cb'; g.fillRect(19, 30, 17, 5);
+      g.fillStyle = '#c8a574'; g.fillRect(21, 38, 13, 2);
+    } else if (level === 2) {
+      glassWing(g, 8, 18, 92, 3, trim);
+      glassWing(g, 24, 6, 59, 2, trim);
+    } else {
+      glassWing(g, 10, 8, 32, 4, trim);
+      glassWing(g, 66, 8, 32, 4, trim);
+      glassWing(g, 37, 21, 35, 2, trim);
+      for (const x of [13, 69]) {
+        g.fillStyle = '#e9ca83'; g.fillRect(x, 5, 26, 3);
+        g.fillStyle = '#414f54'; g.fillRect(x + 5, 2, 16, 3);
+      }
+    }
+    const entrance = level === 1 ? 46 : 51;
+    g.fillStyle = '#233d40'; g.fillRect(47, entrance - 5, 15, 13);
+    g.fillStyle = trim; g.fillRect(41, entrance - 6, 27, 4);
+    g.fillStyle = '#a7d6cd'; g.fillRect(50, entrance, 4, 7); g.fillRect(56, entrance, 4, 7);
+    for (const x of [12, 75]) {
+      g.fillStyle = '#4a5550'; g.fillRect(x, 57, 21, 7);
+      g.fillStyle = '#476849'; g.fillRect(x + 1, 55, 19, 7);
+      g.fillStyle = '#88a871'; g.fillRect(x + 3, 55, 15, 2);
+    }
+  }
+
   function facility(g, b, online, time) {
     const { w, h } = S.dimensions(b.type, b.rotation);
     const x = b.x * TILE, y = b.y * TILE, width = w * TILE, height = h * TILE;
@@ -135,7 +191,9 @@
     g.fillStyle = edge; g.fillRect(7, 7, width - 14, 3);
     g.fillStyle = '#152828'; g.fillRect(7, height - 11, width - 14, 5);
 
-    if (b.type === 'relay') {
+    if (b.type === 'office' && b.level > 0) {
+      renovatedOffice(g, b.level);
+    } else if (b.type === 'relay') {
       // A guyed radio mast casts a narrow shadow over its concrete plinth.
       g.strokeStyle = '#263b35'; g.lineWidth = 2;
       g.beginPath(); g.moveTo(9, 25); g.lineTo(18, 7); g.lineTo(27, 25); g.stroke();
@@ -208,6 +266,14 @@
         g.fillStyle = edge; g.fillRect(width / 2 - 11, height - 18, 22, 4);
         g.fillStyle = '#899283'; g.fillRect(width / 2 - 9, height - 5, 18, 2);
       }
+    }
+    if (b.type === 'office' && b.renovationLeft) {
+      const total = S.OFFICE_TIERS[b.level + 1].cycles;
+      g.fillStyle = '#30342e'; g.fillRect(5, 57, 27, 7);
+      for (let i = 0; i < 4; i++) {
+        g.fillStyle = '#e4b56a'; g.fillRect(6 + i * 7, 58, 3, 5);
+      }
+      g.fillStyle = '#c1e89e'; g.fillRect(5, 65, 27 * (1 - b.renovationLeft / total), 2);
     }
     const socket = [[width - 10, height / 2], [width / 2, height - 9], [6, height / 2], [width / 2, 13]][b.rotation];
     g.fillStyle = online ? '#bff595' : '#ffa690';
@@ -350,7 +416,7 @@
     if (options.map) {
       for (const b of s.buildings) {
         const { w: bw, h: bh } = S.dimensions(b.type, b.rotation);
-        g.fillStyle = b.buildLeft ? '#f3c476' : net.online.has(b.id) ? S.TYPES[b.type].color : '#d48579';
+        g.fillStyle = b.buildLeft ? '#f3c476' : b.type === 'office' ? officeTrim[b.level] : net.online.has(b.id) ? S.TYPES[b.type].color : '#d48579';
         g.fillRect(b.x, b.y, bw, bh);
       }
       for (const b of s.market.businesses) {
@@ -413,7 +479,7 @@
       for (const b of s.buildings) {
         const [bx] = center(b), screenX = bx * scale + ox, screenY = b.y * scale + oy - 4;
         if (screenX < 0 || screenX > w || screenY < 0 || screenY > h) continue;
-        const label = b.type === 'office' ? 'OFFICE' : S.TYPES[b.type].name.toUpperCase() + (b.buildLeft ? ' · ' + b.buildLeft + 'c' : net.grid.unpowered.has(b.id) ? ' · NO POWER' : '');
+        const label = b.type === 'office' ? (b.level ? S.OFFICE_TIERS[b.level].name.toUpperCase() : 'OFFICE') + (b.renovationLeft ? ' · ' + b.renovationLeft + 'c' : '') : S.TYPES[b.type].name.toUpperCase() + (b.buildLeft ? ' · ' + b.buildLeft + 'c' : net.grid.unpowered.has(b.id) ? ' · NO POWER' : '');
         const labelWidth = g.measureText(label).width;
         g.fillStyle = '#172520df'; g.fillRect(screenX - labelWidth / 2 - 3, screenY - 10, labelWidth + 6, 13);
         g.fillStyle = b.buildLeft ? '#f3c476' : net.online.has(b.id) ? '#e9f4dd' : '#ffac95'; g.fillText(label, screenX, screenY);
@@ -464,7 +530,7 @@
     g.drawImage(overview, ox, oy, S.WIDTH * scale, S.HEIGHT * scale);
     for (const b of s.buildings) {
       const [x, y] = center(b);
-      dot(g, x * scale + ox, y * scale + oy, 2.5, b.buildLeft ? '#f3c476' : net.online.has(b.id) ? S.TYPES[b.type].color : '#d48579');
+      dot(g, x * scale + ox, y * scale + oy, 2.5, b.buildLeft ? '#f3c476' : b.type === 'office' ? officeTrim[b.level] : net.online.has(b.id) ? S.TYPES[b.type].color : '#d48579');
     }
     for (const b of s.market.businesses) dot(g, (b.x+.5)*scale+ox, (b.y+.5)*scale+oy, 2.5, b.closedAt ? '#898e89' : b.product ? '#80dfa4' : '#ffb86e');
     const vw = field.clientWidth / view.zoom * scale, vh = field.clientHeight / view.zoom * scale;

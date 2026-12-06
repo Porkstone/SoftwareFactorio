@@ -4,13 +4,13 @@ A single-player software factory game. Build sellable products, decide how to fu
 
 ## Play on Windows
 
-Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.13.0/SoftwareFactorio-Setup-0.13.0-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
+Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.14.0/SoftwareFactorio-Setup-0.14.0-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
 
 The Windows installer is unsigned. Windows may show a publisher prompt.
 
 ## Play on an M1 MacBook Air
 
-On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.13.0/SoftwareFactorio-0.13.0-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
+On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.14.0/SoftwareFactorio-0.14.0-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
 
 This prototype is ad-hoc signed. If macOS asks for approval because Apple has not notarized it, try opening the app once, then choose **System Settings → Privacy & Security → Open Anyway**. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
 
@@ -44,6 +44,8 @@ To playtest a fresh company, click the gold **↻ Start again** button at the to
 ### Fundraising
 
 Investors value the company before investment at 5–15 times its total operating profit over the last five completed billing cycles. Losses count against the total. One profitable cycle earns 5×, and each additional profitable cycle adds 2.5×. A pitch needs five results and positive total profit. For example, $100 total profit across four profitable cycles and one loss gives a $1,250 pre-money valuation. A $250 investment at that valuation buys 16.7% of the company. Terms stay fixed once offered.
+
+Visit **Office → Upgrades** to renovate. The presentation studio costs $180 and takes two cycles, the executive suite costs $650 and takes four, and the landmark headquarters costs $2,400 and takes seven. Upgrades are sequential and the office stays open during work. Each completed tier adds 1, 2 or 3 points respectively to the profit multiple on future pitches, capped at 15×. It also attracts a growth syndicate offering 25%, 50% or 75% more capital than the expansion fund at the same share price. Existing offers retain their quoted terms.
 
 ### Construction
 

@@ -5,7 +5,13 @@
   const Campaign = typeof module !== 'undefined' && module.exports ? require('./campaign.js') : root.SoftwareCampaign;
   const Market = typeof module !== 'undefined' && module.exports ? require('./market.js') : root.SoftwareMarket;
   const WIDTH = 86, HEIGHT = 62, REACH = 8, LINK = 4;
-  const OFFICE = { id: 0, type: 'office', x: 40, y: 28, rotation: 0 };
+  const OFFICE = { id: 0, type: 'office', x: 40, y: 28, rotation: 0, level: 0 };
+  const OFFICE_TIERS = [
+    { name: 'Starter office', cost: 0, cycles: 0, bonus: 0, syndicatePremium: 0 },
+    { name: 'Presentation studio', cost: 180, cycles: 2, bonus: 1, syndicatePremium: 25 },
+    { name: 'Executive suite', cost: 650, cycles: 4, bonus: 2, syndicatePremium: 50 },
+    { name: 'Landmark headquarters', cost: 2400, cycles: 7, bonus: 3, syndicatePremium: 75 }
+  ];
   const START = { x: 40.5, y: 31.5 };
   const TYPES = {
     business: { name: 'Local business', w: 1, h: 1 },
@@ -156,6 +162,7 @@
       if (s.complete && s.stage === 5) { s.complete = false; s.stage = 6; }
     }
     s.version = SAVE;
+    s.buildings[0].level ??= 0;
     s.market ??= Market.create(s.seed, s.cycle);
     s.campaign.acquired ??= [];
     s.campaign.integration ??= null;
@@ -416,13 +423,24 @@
     return ok('Three AI credits loaded.');
   }
 
+  function upgradeOffice(s) {
+    const office = s.buildings[0], next = OFFICE_TIERS[office.level + 1];
+    if (!nearOffice(s)) return fail('Walk closer to the office to order a renovation.');
+    if (!next || office.renovationLeft) return fail('No office upgrade is available right now.');
+    if (s.bank < next.cost) return fail('Save $' + next.cost + ' for this renovation.');
+    s.bank -= next.cost;
+    office.renovationLeft = next.cycles;
+    log(s, next.name + ' renovation started for $' + next.cost + '.');
+    return ok(next.name + ' will open in ' + next.cycles + ' cycles.');
+  }
+
   function valuation(s) {
     const profits = s.profitHistory;
     const profit = profits.reduce((sum, amount) => sum + amount, 0);
     const missing = VALUATION_CYCLES - profits.length;
     if (missing || profit <= 0) return { profit, missing, multiple: null, preMoney: null };
     const profitableCycles = profits.filter(amount => amount > 0).length;
-    const multiple = 5 + (profitableCycles - 1) * 2.5;
+    const multiple = Math.min(15, 5 + (profitableCycles - 1) * 2.5 + OFFICE_TIERS[s.buildings[0].level].bonus);
     return { profit, missing, multiple, preMoney: profit * multiple };
   }
 
@@ -434,12 +452,17 @@
     if (s.pitch || s.campaign.listed || s.stage < 2 || !s.last?.productSales || (s.stage <= s.raiseStage && !growthRound) ||
       (s.rounds && s.cycle - s.lastPitch < 2)) return fail('Show new customer traction and reach a later milestone since the last round.');
     const advance = (s.stage - 2) * 95 + Math.max(0, s.last.profit);
-    s.pitch = [
+    const terms = [
       { name: 'Patient capital', cash: 220 + advance },
       { name: 'Expansion fund', cash: 390 + advance * 2 }
-    ].map(offer => ({ ...offer, preMoney, share: 100 * offer.cash / (preMoney + offer.cash) }));
+    ];
+    const tier = OFFICE_TIERS[s.buildings[0].level];
+    if (tier.syndicatePremium) {
+      terms.push({ name: 'Growth syndicate', cash: Math.round(terms[1].cash * (1 + tier.syndicatePremium / 100)) });
+    }
+    s.pitch = terms.map(offer => ({ ...offer, preMoney, share: 100 * offer.cash / (preMoney + offer.cash) }));
     Campaign.award(s.campaign, 'First Pitch');
-    return ok('Two offers received. Compare the cash and remaining ownership.');
+    return ok(terms.length + ' offers received. Compare the cash and remaining ownership.');
   }
 
   function takePitch(s, index) {
@@ -639,6 +662,11 @@
     }
     stageCheck(s);
     s.cycle++;
+    const office = s.buildings[0];
+    if (office.renovationLeft && --office.renovationLeft === 0) {
+      office.level++;
+      log(s, OFFICE_TIERS[office.level].name + ' is open. New investor pitches use the upgraded office.');
+    }
     // Sites finish after settlement. Their first operating bill covers the next cycle.
     for (const b of s.buildings) {
       if (!b.buildLeft) continue;
@@ -667,7 +695,7 @@
     return result;
   }
 
-  const api = { Market, staffExecutive, Campaign, campaignOrder, WIDTH, HEIGHT, REACH, LINK, TYPES, BUILD, STATIONS, PRODUCTS, CONTRACTS, STAGES, EVENTS,
+  const api = { OFFICE_TIERS, upgradeOffice, Market, staffExecutive, Campaign, campaignOrder, WIDTH, HEIGHT, REACH, LINK, TYPES, BUILD, STATIONS, PRODUCTS, CONTRACTS, STAGES, EVENTS,
     WAGE, CREDIT_COST, SAVE, clamp, terrain, dimensions, objectAt, network, create, stats, demand, placement,
     build, buildCycles, remove, rotate, commission, startProduct, deploy, isDeploymentHost, price, sign, hire, buyCredits, makePitch, takePitch,
     nearOffice, nearBuilding, interactionRange: proximity.range, officeResponseRange: proximity.range, resolve, closeCycle, log, restore, startUpdate, setPolicy, supported, releaseAccess, valuation, jobWork, AI_WORK_LIMIT,

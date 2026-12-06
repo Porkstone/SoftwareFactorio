@@ -66,6 +66,7 @@
     (net.grid.unpowered.has(b.id) ? 'Awaiting power station' : net.online.has(b.id) ? 'Connected' : 'Offline');
 
   const siteById = id => s.buildings.find(b => b.id === id) || s.market.businesses.find(b => b.id === id);
+  const siteName = b => b.type === 'office' ? S.OFFICE_TIERS[b.level].name : b.name || S.TYPES[b.type].name;
   const shopStatus = b => b.closedAt ? 'Closed business' : b.product ? 'Customer' : S.Market.pendingLeads(s.market).some(lead => lead.id === b.id) ? 'Sales lead' : 'Prospective customer';
 
   function buildButton(type, label) {
@@ -275,10 +276,25 @@
     }).join('');
   }
 
+  function officeTerms(tier) {
+    return 'Adds ' + tier.bonus + ' to the profit multiple for new pitches, up to 15×. A growth syndicate can invest ' +
+      tier.syndicatePremium + '% more cash than the expansion fund at the same price per share.';
+  }
+
+  function officeUpgrades() {
+    const office = s.buildings[0], current = S.OFFICE_TIERS[office.level], next = S.OFFICE_TIERS[office.level + 1];
+    let body = card(current.name, paragraph(current.bonus ? officeTerms(current) : 'Investors use your five-cycle profit record to price a round.'));
+    if (!next) return body + paragraph('All office upgrades are complete.');
+    body += card(next.name, paragraph(officeTerms(next)) + (office.renovationLeft ?
+      paragraph('Renovation underway · ' + cycles(office.renovationLeft) + ' remaining') :
+      actions(button('upgrade-office', 'Renovate · ' + dollars(next.cost) + ' · ' + cycles(next.cycles), 'primary', s.bank < next.cost))));
+    return body;
+  }
+
   function fundraising() {
     if (s.stage < 2) return '';
     if (s.campaign.listed) return card('Public company', paragraph('Founder ownership ' + s.founder.toFixed(1) + '% · public reporting costs $100,000 per cycle.'));
-    const value = S.valuation(s);
+    const value = S.valuation(s), tier = S.OFFICE_TIERS[s.buildings[0].level];
     let summary;
     if (value.missing) summary = 'Valuation pending · ' + s.profitHistory.length + '/5 completed cycles recorded.';
     else if (value.preMoney === null) summary = 'Five-cycle operating profit: ' + dollars(value.profit) + '. Investors need a positive total before making an offer.';
@@ -291,10 +307,12 @@
         return '<div class="offer">' + paragraph(o.name + ' · ' + dollars(o.cash) + ' for ' + o.share.toFixed(1) +
           '% equity at a quoted pre-money value of ' + dollars(Math.round(preMoney * 100) / 100) + '. Founder keeps ' +
           (s.founder * (100 - o.share) / 100).toFixed(1) + '%.') + button('offer:' + i, 'Accept ' + o.name) + '</div>';
-      }).join('') + actions(button('decline', 'Decline both'));
+      }).join('') + actions(button('decline', 'Decline offers'));
     }
     return card('Fundraising', paragraph('Founder ownership: ' + s.founder.toFixed(1) + '% · ' + s.rounds + ' rounds closed') +
       paragraph(summary) + paragraph('One profitable cycle earns 5×. Each additional profitable cycle adds 2.5×, up to 15×.') +
+      paragraph(tier.bonus ? tier.name + ' · ' + officeTerms(tier) : 'Renovate the office to improve future investor offers.') +
+      button('section:Upgrades', 'View office upgrades') +
       (s.profitHistory.length ? paragraph('Recent profits, oldest first: ' + s.profitHistory.map(dollars).join(' · ')) : '') +
       offers + (s.stage >= 6 ? paragraph((s.campaign.lastRoundValue ? 'Last round market cap ' + dollars(Math.round(s.campaign.lastRoundValue)) + '.' : 'Close a round to record a market cap.') + ' At hyperscale, doubling the last round valuation opens another pitch.') +
         paragraph(S.Campaign.ipoReason(s) || 'IPO available. Listing costs $1 million plus $100,000 per cycle for public reporting.') +
@@ -356,7 +374,7 @@
   }
 
   function sections(b) {
-    if (b.type === 'office') return ['Work', ...(s.stage >= 2 ? ['Team', 'Finance', 'Market'] : []), ...(s.incident ? ['Incident'] : [])];
+    if (b.type === 'office') return ['Work', 'Upgrades', ...(s.stage >= 2 ? ['Team', 'Finance', 'Market'] : []), ...(s.incident ? ['Incident'] : [])];
     if (b.type === 'studio') return ['Work', 'Team'];
     if (b.type === 'lab') return ['Automation'];
     if (S.TYPES[b.type].cpu) return ['Deploy', 'Network', ...(b.type === 'datacenter' ? ['Power', ...(s.stage >= 6 ? ['Regions'] : []), ...(s.stage === 8 ? ['Orbit'] : [])] : [])];
@@ -412,6 +430,7 @@
       case 'Work': return jobCard() + (b.type === 'office' ? button('commission', 'Accept $' + (s.firstSale ? 68 : 120) + ' commission', '', !!s.job) : '') + products(st, 'develop');
       case 'Team': return team(st);
       case 'Market': return marketDesk();
+      case 'Upgrades': return officeUpgrades();
       case 'Finance': return fundraising() + dealRoom();
       case 'Incident': return incident();
       case 'Automation': return paragraph(s.deployments + ' releases shipped. Auto-deploy needs two releases and a test lab. Continuous delivery needs four releases and a studio.') + products(st, 'automation');
@@ -425,7 +444,7 @@
 
   function requireNearby(b) {
     if (S.nearBuilding(s, b)) return true;
-    toast('Walk within ' + S.interactionRange + ' tiles of ' + (b.name || S.TYPES[b.type].name) + ' to interact.', false);
+    toast('Walk within ' + S.interactionRange + ' tiles of ' + siteName(b) + ' to interact.', false);
     return false;
   }
 
@@ -486,7 +505,7 @@
     if (!bench.hidden) {
       const options = b && !b.buildLeft && net.online.has(b.id) ? sections(b) : [];
       if (!options.includes(siteSection)) siteSection = options[0] || '';
-      $('site-title').textContent = palette ? 'Build equipment' : b.name || S.TYPES[b.type].name;
+      $('site-title').textContent = palette ? 'Build equipment' : siteName(b);
       $('site-status').textContent = palette ? 'Construction' : (b.type === 'business' ? shopStatus(b) : facilityStatus(b)) + ' · ' + b.x + ' / ' + b.y;
       $('site-sections').innerHTML = options.length < 2 ? '' : options.map(name =>
         '<button data-action="section:' + name + '" aria-pressed="' + (name === siteSection) + '">' + name + '</button>').join('');
@@ -505,7 +524,7 @@
     badge.hidden = !fieldTask || !!map || !!tool || !!releaseInHand || palette || picked !== null || !$('reports').hidden;
     if (!badge.hidden) {
       const b = fieldTask.b, size = S.dimensions(b.type, b.rotation);
-      const label = S.nearBuilding(s, b) ? fieldTask.label : 'Walk to ' + (b.name || S.TYPES[b.type].name);
+      const label = S.nearBuilding(s, b) ? fieldTask.label : 'Walk to ' + siteName(b);
       if (badge.textContent !== label) badge.textContent = label;
       badge.style.left = px(b.x + size.w / 2) + 'px'; badge.style.top = (py(b.y) - 18) + 'px';
     }
@@ -688,6 +707,7 @@
       case 'advertise': return commit(S.Market.advertise(s, arg, n));
       case 'recruit': return commit(S.staffExecutive(s, arg, 1));
       case 'release-exec': return commit(S.staffExecutive(s, arg, -1));
+      case 'upgrade-office': return commit(S.upgradeOffice(s), 'build');
       case 'commission': return commit(S.commission(s), 'work');
       case 'project': return commit(S.startProduct(s, arg), 'work');
       case 'update': return commit(S.startUpdate(s, arg), 'work');
@@ -908,7 +928,7 @@
       } else if (b?.type === 'business') {
         hover = b.name + ' · ' + shopStatus(b) + (S.nearBuilding(s, b) ? ' · Click to inspect' : ' · Walk closer to inspect');
       } else if (b) {
-        hover = mining?.id === b.id ? 'Dismantling…' : S.TYPES[b.type].name + ' · ' + facilityStatus(b) + (S.nearBuilding(s, b) ? ' · Click to manage' : ' · Walk closer to manage');
+        hover = mining?.id === b.id ? 'Dismantling…' : siteName(b) + ' · ' + facilityStatus(b) + (S.nearBuilding(s, b) ? ' · Click to manage' : ' · Walk closer to manage');
       }
     }
     if (pointer && !tool && !releaseInHand) {
