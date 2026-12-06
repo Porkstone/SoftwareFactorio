@@ -215,6 +215,20 @@
     g.restore();
   }
 
+  function storefront(g, b) {
+    g.save(); g.translate(b.x * TILE, b.y * TILE);
+    const trim = b.closedAt ? '#858781' : b.product ? '#79ce9e' : '#ffc282';
+    g.fillStyle = '#233333'; g.fillRect(2, 5, 32, 29);
+    g.fillStyle = '#c3b39c'; g.fillRect(4, 9, 28, 22);
+    g.fillStyle = '#47565e'; g.fillRect(4, 4, 28, 10);
+    g.fillStyle = '#819191'; g.fillRect(5, 4, 26, 2);
+    g.fillStyle = b.closedAt ? '#58615d' : '#406978'; g.fillRect(7, 18, 12, 9); g.fillRect(22, 17, 7, 14);
+    g.fillStyle = trim; g.fillRect(3, 13, 30, 6);
+    for (let x = 4; x < 31; x += 8) { g.fillStyle = '#ece0c8'; g.fillRect(x, 13, 4, 5); }
+    if (b.closedAt) { g.fillStyle = '#695b4c'; g.fillRect(5, 21, 25, 4); }
+    g.restore();
+  }
+
   function dot(g, x, y, r, color) {
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = color; g.fill();
   }
@@ -276,6 +290,10 @@
         g.fillStyle = b.buildLeft ? '#f3c476' : net.online.has(b.id) ? S.TYPES[b.type].color : '#d48579';
         g.fillRect(b.x, b.y, bw, bh);
       }
+      for (const b of s.market.businesses) {
+        g.fillStyle = b.closedAt ? '#898e89' : b.product ? '#80dfa4' : '#ffb86e';
+        g.fillRect(b.x, b.y, 1, 1);
+      }
       const view = options.view;
       g.strokeStyle = '#ecf3d3a0'; g.lineWidth = 1 / scale;
       g.strokeRect(view.x - w / (2 * view.zoom), view.y - h / (2 * view.zoom), w / view.zoom, h / view.zoom);
@@ -290,6 +308,7 @@
           g.strokeRect(b.x * TILE + 1, b.y * TILE + 1, size.w * TILE - 2, size.h * TILE - 2);
         }
       }
+      for (const b of s.market.businesses) storefront(g, b);
       const px = s.player.x * TILE, py = s.player.y * TILE;
       g.fillStyle = '#1b2521a0'; g.fillRect(px - 7, py + 3, 14, 7);
       g.fillStyle = '#25362d'; g.fillRect(px - 5, py + 3, 10, 6);
@@ -335,6 +354,22 @@
         g.fillStyle = b.buildLeft ? '#f3c476' : net.online.has(b.id) ? '#e9f4dd' : '#ffac95'; g.fillText(label, screenX, screenY);
       }
     }
+    if (!options.map && options.labels && scale >= 24) {
+      g.font = '600 10px monospace'; g.textAlign = 'center';
+      for (const b of s.market.businesses) {
+        const ad = s.market.campaign;
+        let label = b.closedAt ? 'CLOSED' : b.product ? 'CUSTOMER' : 'PROSPECT';
+        if (!b.closedAt && !b.product && ad?.targets.includes(b.id)) {
+          if (!ad.leads) label = 'AD RUNNING';
+          else if (ad.leads.includes(b.id)) label = 'SALES LEAD';
+        }
+        const x = (b.x + .5) * scale + ox, y = b.y * scale + oy - 3;
+        const width = g.measureText(label).width + 8;
+        g.fillStyle = '#192522ed'; g.fillRect(x-width/2, y-10, width, 13);
+        g.fillStyle = b.closedAt ? '#c1c2b7' : b.product ? '#a1e7b4' : '#ffd0a2';
+        g.fillText(label, x, y);
+      }
+    }
     if (net.grid.unpowered.size) {
       const brightness = reducedMotion.matches ? 1 : .7 + .3 * Math.cos(time * 2 * Math.PI);
       const radius = Math.max(7, Math.min(15, scale * .48));
@@ -362,6 +397,7 @@
       const [x, y] = center(b);
       dot(g, x * scale + ox, y * scale + oy, 2.5, b.buildLeft ? '#f3c476' : net.online.has(b.id) ? S.TYPES[b.type].color : '#d48579');
     }
+    for (const b of s.market.businesses) dot(g, (b.x+.5)*scale+ox, (b.y+.5)*scale+oy, 2.5, b.closedAt ? '#898e89' : b.product ? '#80dfa4' : '#ffb86e');
     const vw = field.clientWidth / view.zoom * scale, vh = field.clientHeight / view.zoom * scale;
     g.strokeStyle = '#edf5d4b0';
     g.strokeRect(view.x * scale + ox - vw / 2, view.y * scale + oy - vh / 2, vw, vh);

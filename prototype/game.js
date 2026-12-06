@@ -61,6 +61,9 @@
   const facilityStatus = b => b.buildLeft ? 'Building · ' + cycles(b.buildLeft) + ' left' :
     (net.grid.unpowered.has(b.id) ? 'Awaiting power station' : net.online.has(b.id) ? 'Connected' : 'Offline');
 
+  const siteById = id => s.buildings.find(b => b.id === id) || s.market.businesses.find(b => b.id === id);
+  const shopStatus = b => b.closedAt ? 'Closed business' : b.product ? 'Customer' : 'Prospective customer';
+
   function buildButton(type, label) {
     return button('equip:' + type, (label || 'Select ' + S.TYPES[type].name) + ' · ' + cycles(S.buildCycles(type)), 'primary');
   }
@@ -301,23 +304,28 @@
   }
 
   function team(st) {
+    const executives = Object.entries(S.Market.roles).map(([role, spec]) => card(spec.name,
+      paragraph(s.market[role] + '/2 hired · $' + spec.wage + '/cycle each · +' + spec.bonus + ' percentage points to ' +
+        (role === 'advertising' ? 'ad response' : 'sales closing') + ' per executive.') + actions(
+        button('recruit:' + role, 'Hire · $' + spec.wage + '/cycle', '', s.market[role] >= 2 || s.bank < st.bills + spec.wage),
+        button('release-exec:' + role, 'Release', '', !s.market[role])))).join('');
     return s.stage >= 2 ? card('Team and AI', paragraph(s.staff + ' developers · ' + s.credits + ' AI credits · ' + st.dev + ' base work/cycle') +
       paragraph('AI spends one prepaid credit per extra work unit, up to ' + S.AI_WORK_LIMIT + ' per cycle.') +
       (s.last?.aiCreditsUsed ? paragraph('Last cycle · ' + s.last.aiCreditsUsed + ' AI work · ' + s.last.aiCreditsUsed + (s.last.aiCreditsUsed === 1 ? ' credit spent' : ' credits spent')) : '') +
       (s.ai && !s.credits ? paragraph('Out of AI credits. Your team continues at its own pace.') : '') +
       actions(button('hire', 'Hire · $48/cycle', '', s.staff >= 3), button('reduce', 'Release developer', '', !s.staff),
-        button('credits', 'Buy 3 AI credits · $30'), button('ai', s.ai ? 'AI enabled' : 'AI paused', s.ai ? 'active-filter' : ''))) : '';
+        button('credits', 'Buy 3 AI credits · $30'), button('ai', s.ai ? 'AI enabled' : 'AI paused', s.ai ? 'active-filter' : ''))) + executives : '';
   }
 
   function accounts() {
     const entries = s.last?.rows.map(row => '<li><span class="tag">' + dollars(row.value) + '</span><span>' + escape(row.name + ' · ' + row.detail) + '</span></li>').join('');
     return card('Company accounts', paragraph('Founder ownership ' + s.founder.toFixed(1) + '% · ' + s.rounds + ' funding rounds') +
       paragraph('Income ' + dollars(s.income) + ' · Costs ' + dollars(s.expense))) +
-      (entries ? card('Last settlement', '<ul class="ledger">' + entries + '</ul>') : '');
+      marketNews() + (entries ? card('Last settlement', '<ul class="ledger">' + entries + '</ul>') : '');
   }
 
   function sections(b) {
-    if (b.type === 'office') return ['Work', ...(s.stage >= 2 ? ['Team', 'Finance'] : []), ...(s.incident ? ['Incident'] : [])];
+    if (b.type === 'office') return ['Work', ...(s.stage >= 2 ? ['Team', 'Finance', 'Market'] : []), ...(s.incident ? ['Incident'] : [])];
     if (b.type === 'studio') return ['Work', 'Team'];
     if (b.type === 'lab') return ['Automation'];
     if (S.TYPES[b.type].cpu) return ['Deploy', 'Network', ...(b.type === 'datacenter' ? ['Power', ...(s.stage >= 6 ? ['Regions'] : []), ...(s.stage === 8 ? ['Orbit'] : [])] : [])];
@@ -325,13 +333,51 @@
     return ['Power'];
   }
 
+  function marketNews() {
+    const m = s.market, shock = m.lastDownturn, result = m.lastCampaign;
+    const campaign = m.campaign;
+    let body = campaign ? paragraph(S.PRODUCTS[campaign.product].name + ' campaign · started cycle ' + campaign.start + ' · ' + (campaign.leads === null
+      ? 'Advertising to ' + campaign.targets.length + ' businesses this cycle.'
+      : 'Sales following up with ' + campaign.leads.length + ' interested businesses this cycle.')) : '';
+    if (result) body += paragraph('Last campaign · ' + result.reached + ' reached, ' + result.leads + ' interested, ' + result.won.length + ' converted.' +
+      (result.won.length ? ' New customers: ' + result.won.join(', ') + '.' : ''));
+    if (shock) body += paragraph(shock.cause + ' · cycle ' + shock.cycle + '. ' + shock.count + ' of ' + shock.before + ' customers stopped trading (' + Math.round(100 * shock.count / shock.before) + '%).' +
+      (shock.closed.length ? ' Closed storefronts: ' + shock.closed.join(', ') + '.' : ''));
+    return body;
+  }
+
+  function marketDesk() {
+    const shops = s.market.businesses;
+    return card('Local businesses', paragraph('Click a prospect on the map to advertise a live product in its neighborhood.') + marketNews() +
+      actions(...shops.filter(b => !b.closedAt).map(b => button('visit:' + b.id, b.name + ' · ' + shopStatus(b)))));
+  }
+
+  function shopDesk(b) {
+    if (b.closedAt) return paragraph('Stopped trading in cycle ' + b.closedAt + '. Its subscription has ended.');
+    if (b.product) return card('Business subscription', paragraph(b.seats + ' seats on ' + S.PRODUCTS[b.product].name + '. Each seat uses hosting capacity and earns the current product price when served.'));
+    const m = s.market;
+    const audience = S.Market.prospects(m, b);
+    let body = paragraph(b.name + ' needs ' + S.PRODUCTS[b.interest].name + ' and could subscribe for ' + b.seats + ' seats.') +
+      paragraph('Local campaign · $' + S.Market.fee + ' to reach ' + audience.length + ' prospects within ' + S.Market.radius + ' tiles. Ads run this cycle. Sales follows up next cycle.');
+    const live = Object.keys(s.products).filter(id => s.products[id].status === 'live');
+    for (const id of live) {
+      const chance = S.Market.odds(m, b, id);
+      body += card(S.PRODUCTS[id].name, paragraph('At this business: ' + chance.response + '% response × ' + chance.close +
+        '% close = ' + Math.round(chance.response * chance.close / 100) + '% conversion.') +
+        button('advertise:' + b.id + ':' + id, 'Advertise · $' + S.Market.fee, '', !!m.campaign || s.bank < S.Market.fee));
+    }
+    return body + (!live.length ? paragraph('Deploy your first product to advertise here.') : '') + marketNews();
+  }
+
   function facilityBody(b, st) {
+    if (b.type === 'business') return shopDesk(b);
     if (b.buildLeft) return paragraph('Construction finishes in ' + cycles(b.buildLeft) + '.');
     if (!net.online.has(b.id)) return paragraph(net.grid.unpowered.has(b.id) ?
       'Build and connect a power station to bring this data center online.' : 'Connect this facility to the office using network relays.') + (b.type === 'datacenter' ? powerCard() : '');
     switch (siteSection) {
       case 'Work': return jobCard() + (b.type === 'office' ? button('commission', 'Accept $' + (s.firstSale ? 68 : 120) + ' commission', '', !!s.job) : '') + products(st, 'develop');
       case 'Team': return team(st);
+      case 'Market': return marketDesk();
       case 'Finance': return fundraising() + dealRoom();
       case 'Incident': return incident();
       case 'Automation': return paragraph(s.deployments + ' releases shipped. Auto-deploy needs two releases and a test lab. Continuous delivery needs four releases and a studio.') + products(st, 'automation');
@@ -369,12 +415,15 @@
     if (host) return { b: host, label: 'Deploy ' + S.PRODUCTS[ready[0]].name, section: 'Deploy', action: 'deploy:' + ready[0] };
     if (!s.firstSale && !s.job) return { b: office, label: 'Accept $120 commission', section: 'Work', action: 'commission' };
     if (s.firstSale && !s.products.status && !s.job) return { b: office, label: 'Build Status Board', section: 'Work', action: 'project:status' };
+    if (s.stage >= 2 && !s.market.lastCampaign && !s.market.campaign && s.market.businesses.length) {
+      return { b: s.market.businesses[0], label: 'Advertise a product' };
+    }
     if (s.job) return { b: office, label: 'Work remaining · ' + s.job.left, section: 'Work' };
     return null;
   }
 
   function refreshField(st) {
-    const b = s.buildings.find(item => item.id === picked);
+    const b = siteById(picked);
     if (!b) picked = null;
     const bench = $('workbench');
     bench.hidden = !!map || (!b && !palette);
@@ -386,8 +435,8 @@
     if (!bench.hidden) {
       const options = b && !b.buildLeft && net.online.has(b.id) ? sections(b) : [];
       if (!options.includes(siteSection)) siteSection = options[0] || '';
-      $('site-title').textContent = palette ? 'Build equipment' : S.TYPES[b.type].name;
-      $('site-status').textContent = palette ? 'Construction' : facilityStatus(b) + ' · ' + b.x + ' / ' + b.y;
+      $('site-title').textContent = palette ? 'Build equipment' : b.name || S.TYPES[b.type].name;
+      $('site-status').textContent = palette ? 'Construction' : (b.type === 'business' ? shopStatus(b) : facilityStatus(b)) + ' · ' + b.x + ' / ' + b.y;
       $('site-sections').innerHTML = options.length < 2 ? '' : options.map(name =>
         '<button data-action="section:' + name + '" aria-pressed="' + (name === siteSection) + '">' + name + '</button>').join('');
       const body = $('site-body'), pos = body.scrollTop;
@@ -407,7 +456,7 @@
       const b = fieldTask.b, size = S.dimensions(b.type, b.rotation);
       badge.style.left = px(b.x + size.w / 2) + 'px'; badge.style.top = (py(b.y) - 18) + 'px';
     }
-    const b = picked === null ? null : s.buildings.find(item => item.id === picked);
+    const b = picked === null ? null : siteById(picked);
     outline.hidden = !b || !!map;
     if (bench.hidden) return;
     let x = 12, y = 85;
@@ -497,7 +546,13 @@
           break;
         }
         save();
-        if (s.incident) toast(S.EVENTS[s.incident.id].title + ' · respond at the office or a relay.', false);
+        if (s.market.lastDownturn?.cycle === s.cycle - 1) {
+          const event = s.market.lastDownturn;
+          toast(event.cause + ' · ' + event.count + ' of ' + event.before + ' customers stopped trading.', false);
+        } else if (s.market.lastCampaign?.cycle === s.cycle - 1) {
+          const won = s.market.lastCampaign.won.length;
+          toast('Campaign complete · ' + won + (won === 1 ? ' new business customer.' : ' new business customers.'));
+        } else if (s.incident) toast(S.EVENTS[s.incident.id].title + ' · respond at the office or a relay.', false);
       }
     }
     clockState();
@@ -550,12 +605,23 @@
       case 'home': return home();
       case 'help': advanceClock(); $('help-dialog').showModal(); return clockState();
       case 'save': return toast(save() ? 'Game saved.' : 'Could not save this game.');
-      case 'reset': return $('reset-dialog').showModal();
+      case 'reset': advanceClock(); $('reset-dialog').showModal(); return clockState();
       case 'confirm-reset':
         $('reset-dialog').close(); $('help-dialog').close();
+        keys.clear(); mining = null; pointer = null; rotation = 0; labels = true; moved = false;
+        clearTimeout(toastTimer); $('toast').hidden = true;
         s = S.create(); lastClock = performance.now(); running = true; elapsed = 0; speed = 1; tool = null; picked = null;
         home(); chooseSite(null); tab('ops'); requestCompanyName(); return save();
       case 'campaign': return commit(S.campaignOrder(s, arg, n));
+      case 'visit': {
+        const b = siteById(arg);
+        if (!b) return;
+        focusPlayer = false; view.x = b.x + .5; view.y = b.y + .5;
+        return chooseSite(b);
+      }
+      case 'advertise': return commit(S.Market.advertise(s, arg, n));
+      case 'recruit': return commit(S.staffExecutive(s, arg, 1));
+      case 'release-exec': return commit(S.staffExecutive(s, arg, -1));
       case 'commission': return commit(S.commission(s));
       case 'project': return commit(S.startProduct(s, arg));
       case 'update': return commit(S.startUpdate(s, arg));
@@ -637,7 +703,7 @@
       handle('deploy:' + id);
     } else if (event.button === 0 && tool) commit(S.build(s, tool, x, y, rotation));
     else if (event.button === 0) chooseSite(b);
-    else if (event.button === 2 && b && b.type !== 'office') mining = { id: b.id, end: performance.now() + 400 };
+    else if (event.button === 2 && b && S.BUILD.includes(b.type)) mining = { id: b.id, end: performance.now() + 400 };
   });
   window.addEventListener('pointerup', event => {
     mining = null;
@@ -702,11 +768,11 @@
       const b = cell && S.objectAt(s, cell.x, cell.y);
       if (event.code === 'KeyQ') {
         if (tool || releaseInHand) { tool = null; releaseInHand = null; refresh(); }
-        else if (b && b.type !== 'office') { equip(b.type, true); rotation = b.rotation; }
+        else if (b && S.BUILD.includes(b.type)) { equip(b.type, true); rotation = b.rotation; }
       } else {
         const direction = event.shiftKey ? -1 : 1;
         if (tool) rotation = (rotation + direction + 4) % 4;
-        else if (b) commit(S.rotate(s, b.id, direction));
+        else if (b && S.BUILD.includes(b.type)) commit(S.rotate(s, b.id, direction));
       }
     }
   });
@@ -760,6 +826,8 @@
       } else if (tool) {
         validity = S.placement(s, tool, cell.x, cell.y, rotation);
         hover = (tool === 'datacenter' && s.stage >= 6 ? S.Campaign.regionOf(cell.x) + ' region · ' : '') + validity.message;
+      } else if (b?.type === 'business') {
+        hover = b.name + ' · ' + shopStatus(b) + ' · Click to inspect';
       } else if (b) {
         hover = mining?.id === b.id ? 'Dismantling…' : S.TYPES[b.type].name + ' · ' + facilityStatus(b) + ' · Click to manage';
       }

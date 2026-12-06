@@ -2,10 +2,12 @@
   "use strict";
 
   const Campaign = typeof module !== 'undefined' && module.exports ? require('./campaign.js') : root.SoftwareCampaign;
+  const Market = typeof module !== 'undefined' && module.exports ? require('./market.js') : root.SoftwareMarket;
   const WIDTH = 86, HEIGHT = 62, REACH = 8, LINK = 4;
   const OFFICE = { id: 0, type: 'office', x: 40, y: 28, rotation: 0 };
   const START = { x: 40.5, y: 31.5 };
   const TYPES = {
+    business: { name: 'Local business', w: 1, h: 1 },
     office: { name: 'Starter office', w: 3, h: 2, color: '#d9b66f' },
     relay: { name: 'Network relay', key: 1, w: 1, h: 1, price: 12, bill: 1, stage: 1, color: '#70d5d1', detail: 'Extend the office network by four tiles.' },
     studio: { name: 'Dev studio', key: 2, w: 2, h: 2, price: 90, bill: 8, stage: 2, dev: 2, color: '#c0a6f7', detail: '+2 build work each cycle while connected.' },
@@ -85,7 +87,7 @@
     return s.buildings.find(b => {
       const { w, h } = dimensions(b.type, b.rotation);
       return x >= b.x && y >= b.y && x < b.x + w && y < b.y + h;
-    });
+    }) || s.market.businesses.find(b => b.x === x && b.y === y);
   }
 
   function distance(a, b) {
@@ -129,7 +131,7 @@
   }
 
   function create(seed = Date.now() >>> 0) {
-    return { version: SAVE, companyName: '', campaign: Campaign.create(), bank: 0, cycle: 1, stage: 1, complete: false, completed: [],
+    return { version: SAVE, companyName: '', market: Market.create(seed, 1), campaign: Campaign.create(), bank: 0, cycle: 1, stage: 1, complete: false, completed: [],
       player: { ...START }, buildings: [{ ...OFFICE }], nextId: 1, products: {}, job: null,
       deployments: 0, firstSale: false, staff: 0, credits: 0, ai: false, preferred: 'vps', contract: null,
       fulfilled: [], founder: 100, rounds: 0, lastPitch: 0, raiseStage: 0, pitch: null, profitRun: 0,
@@ -153,6 +155,7 @@
       if (s.complete && s.stage === 5) { s.complete = false; s.stage = 6; }
     }
     s.version = SAVE;
+    s.market ??= Market.create(s.seed, s.cycle);
     s.campaign.acquired ??= [];
     s.campaign.integration ??= null;
     if (s.campaign.lastRoundValue >= Campaign.dealThreshold) Campaign.award(s.campaign, 'Deal Room Open');
@@ -274,7 +277,7 @@
 
   function stats(s) {
     const { online, grid } = network(s);
-    const result = { online, reputation: grid.reputation, vps: 0, rack: 0, dc: 0, dev: 4 + s.staff * 3, bills: s.staff * WAGE, labs: 0, studios: 0 };
+    const result = { online, reputation: grid.reputation, vps: 0, rack: 0, dc: 0, dev: 4 + s.staff * 3, bills: s.staff * WAGE + s.market.advertising * Market.roles.advertising.wage + s.market.sales * Market.roles.sales.wage, labs: 0, studios: 0 };
     for (const target of Campaign.targets) {
       if (!s.campaign.acquired.includes(target.id)) continue;
       result.bills += target.costs;
@@ -296,11 +299,25 @@
     return result;
   }
 
-  function demand(s, id, reputation = network(s).grid.reputation) {
+  function organicDemand(s, id, reputation) {
     const spec = PRODUCTS[id], p = s.products[id];
     const tier = p.tier || 1;
     const base = Math.min(spec.max, spec.demand + (s.cycle - p.launchedAt) * spec.growth);
     return Math.round(base * [1.25, 1, 0.78][tier - 1] * reputation / 100);
+  }
+
+  function demand(s, id, reputation = network(s).grid.reputation) {
+    return Math.max(0, organicDemand(s, id, reputation) - (s.market.lost[id] || 0)) + Market.seats(s.market, id);
+  }
+
+  function staffExecutive(s, role, change) {
+    const spec = Market.roles[role];
+    if (!Object.hasOwn(Market.roles, role) || ![1, -1].includes(change) || s.stage < 2) return fail('Unlock the Team desk to manage executives.');
+    const next = s.market[role] + change;
+    if (next < 0 || next > 2) return fail('Hire up to two executives in each role.');
+    if (change > 0 && s.bank < stats(s).bills + spec.wage) return fail('Keep enough cash for the next payroll.');
+    s.market[role] = next;
+    return ok(spec.name + (change > 0 ? ' hired.' : ' released.'));
   }
 
   function commission(s) {
@@ -552,6 +569,17 @@
       rows.push({ name: spec.name, detail: pay ? 'Customer renewed' : 'Target missed', value: pay });
     }
 
+    Market.spawn(s, (x, y) => !objectAt(s, x, y) && !overlapsPlayer(s, x, y, 1, 1) && ['grass', 'yard'].includes(terrain(x, y)));
+    const organic = {};
+    for (const [id, p] of Object.entries(s.products)) {
+      if (p.status === 'live') organic[id] = organicDemand(s, id, base.reputation);
+    }
+    Market.economy(s, organic, log);
+    Market.advanceAds(s, log);
+    const adSpend = s.market.prepaid;
+    s.market.prepaid = 0;
+    if (adSpend) rows.push({ name: 'Local advertising', detail: 'Prepaid campaign', value: -adSpend });
+
     for (const [id, p] of Object.entries(s.products)) {
       if (p.status !== 'live') continue;
       const spec = PRODUCTS[id], requested = demand(s, id, base.reputation);
@@ -570,7 +598,7 @@
     const expansion = s.stage >= 6 ? Campaign.settle(s, base, cap.dc, rows) : { income: 0, bills: 0, threeRegions: false };
     income += expansion.income;
     const incidentCost = s.incident?.resolution === 'mitigated' ? EVENTS[s.incident.id].cost : 0;
-    const expense = base.bills + expansion.bills + incidentCost, profit = income - expense;
+    const expense = base.bills + expansion.bills + incidentCost + adSpend, profit = income - expense;
     const reliability = need > 0 ? servedTotal / need : null;
     s.bank += income - base.bills - expansion.bills;
     s.income = income; s.expense = expense; s.reliability = reliability;
@@ -630,7 +658,7 @@
     return result;
   }
 
-  const api = { Campaign, campaignOrder, WIDTH, HEIGHT, REACH, LINK, TYPES, BUILD, STATIONS, PRODUCTS, CONTRACTS, STAGES, EVENTS,
+  const api = { Market, staffExecutive, Campaign, campaignOrder, WIDTH, HEIGHT, REACH, LINK, TYPES, BUILD, STATIONS, PRODUCTS, CONTRACTS, STAGES, EVENTS,
     WAGE, CREDIT_COST, SAVE, clamp, terrain, dimensions, objectAt, network, create, stats, demand, placement,
     build, buildCycles, remove, rotate, commission, startProduct, deploy, isDeploymentHost, price, sign, hire, buyCredits, makePitch, takePitch,
     resolve, closeCycle, log, restore, startUpdate, setPolicy, supported, releaseAccess, valuation, jobWork, AI_WORK_LIMIT,

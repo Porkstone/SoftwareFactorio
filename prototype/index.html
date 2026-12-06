@@ -7,6 +7,7 @@
   <title>Software Factorio</title>
   <link rel="stylesheet" href="game.css">
   <script defer src="campaign.js"></script>
+  <script defer src="market.js"></script>
   <script defer src="simulation.js"></script>
   <script defer src="world.js"></script>
   <script defer src="launch.js"></script>
@@ -43,6 +44,7 @@
           <button data-action="inventory">Build <kbd>E</kbd></button>
           <button id="reports-button" data-action="reports" aria-expanded="false">Reports</button>
           <button data-action="map" title="Map (Tab or M)"><span aria-hidden="true">▧</span> Map <kbd>Tab</kbd></button>
+          <button data-action="reset">Start again</button>
           <button data-action="help" title="Controls and save menu (Esc)"><span aria-hidden="true">?</span> Help</button>
         </nav>
         <div class="map-tools" id="map-tools" hidden>
@@ -105,8 +107,8 @@
     <div class="dialog-buttons"><button data-action="save">Save now</button><button data-action="reset" class="danger">Start a new game</button></div>
   </dialog>
   <dialog id="reset-dialog">
-    <h2>Replace this save?</h2><p>A new game starts at the office with an empty Bank.</p>
-    <form method="dialog" class="dialog-buttons"><button>Keep playing</button><button type="button" class="danger" data-action="confirm-reset">Start new game</button></form>
+    <h2>Replace this save?</h2><p>Starting again replaces this company and its saved progress. Your new company starts at the office with an empty Bank.</p>
+    <form method="dialog" class="dialog-buttons"><button autofocus>Keep playing</button><button type="button" class="danger" data-action="confirm-reset">Start new game</button></form>
   </dialog>
   <dialog id="launch-dialog" aria-labelledby="launch-title" aria-describedby="launch-caption">
     <canvas id="launch-film" width="480" height="216" aria-hidden="true"></canvas>
