@@ -72,6 +72,15 @@
     return '';
   }
 
+  function launchPadReason(s, online) {
+    const pads = s.buildings.filter(b => b.type === 'launchpad');
+    if (pads.some(b => !b.buildLeft && online.has(b.id))) return '';
+    if (!pads.length) return 'Build a launch pad and connect it to the office network before liftoff.';
+    if (pads.some(b => !b.buildLeft)) return 'Connect a completed launch pad to the office network.';
+    const left = Math.min(...pads.map(b => b.buildLeft));
+    return 'Launch pad under construction · ' + left + (left === 1 ? ' cycle' : ' cycles') + ' remaining.';
+  }
+
   function order(s, action, arg, st) {
     const c = s.campaign;
     if (action === 'acquire' || action === 'merge') return signDeal(s, action, arg);
@@ -120,7 +129,11 @@
       if (arg === 'build' && !c.tested) return fail('Pass the ground test before fabrication.');
       const flight = arg === 'launch' || arg === 'survey';
       if (flight && !c.hangar) return fail('Fabricate a module before booking launch.');
-      if (flight) c.hangar--;
+      if (flight) {
+        const reason = launchPadReason(s, st.online);
+        if (reason) return fail(reason);
+        c.hangar--;
+      }
       s.bank -= spec.cost; c.mission = { id: arg, left: spec.cycles };
       return ok(spec.name + ' started.');
     }
@@ -207,12 +220,15 @@
     return { income, bills, threeRegions: servedRegions === 3 && premium };
   }
 
-  function advance(s) {
+  function advance(s, online) {
     const c = s.campaign;
     if (c.expansion && --c.expansion === 0) c.fleet *= 10;
     const m = c.mission;
     if (!m) return;
-    if (['launch', 'survey'].includes(m.id) && s.incident?.id === 'window' && s.incident.resolution !== 'mitigated') return;
+    if (m.id === 'launch' || m.id === 'survey') {
+      if (launchPadReason(s, online)) return;
+      if (s.incident?.id === 'window' && s.incident.resolution !== 'mitigated') return;
+    }
     if (--m.left > 0) return;
     if (m.id === 'test') { c.tested = true; award(c, 'Ready for Orbit'); }
     if (m.id === 'build') c.hangar++;
@@ -222,7 +238,7 @@
     if (m.id === 'launch' || m.id === 'survey') return m.id;
   }
 
-  const api = { regions, regionOf, research, missions, create, sites, award, ipoReason, order, settle, advance,
+  const api = { regions, regionOf, research, missions, create, sites, launchPadReason, award, ipoReason, order, settle, advance,
     targets, dealThreshold, dealsOpen, mergerShare };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SoftwareCampaign = api;

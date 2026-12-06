@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const canvas = $('world'), panel = $('panel'), mini = $('mini');
   const SAVE_KEY = 'software-factorio-prototype-v1';
-  const SYMBOLS = { relay: '✛', studio: '⌘', vps: '▤', rack: '▥', datacenter: '▦', lab: '◇', coal: '▰', gas: '♨', nuclear: '☢', solar: '☀' };
+  const SYMBOLS = { relay: '✛', studio: '⌘', vps: '▤', rack: '▥', datacenter: '▦', lab: '◇', coal: '▰', gas: '♨', nuclear: '☢', solar: '☀', launchpad: '▲' };
   const DURATION = 28;
   const visits = window.ExecutiveVisits.create();
   let s = load() || S.create(), net = S.network(s);
@@ -111,21 +111,26 @@
     return card('Regional operations', body);
   }
 
-  function orbitalConsole() {
+  function orbitalConsole(atPad) {
     const C = S.Campaign, c = s.campaign;
+    const padReason = C.launchPadReason(s, net.online);
+    let control = '';
+    if (c.mission) control = paragraph(C.missions[c.mission.id].name + ' · ' + cycles(c.mission.left) + ' remaining');
+    else if (atPad && !c.hangar) control = paragraph('Fabricate a flight module at a data center’s Orbit desk to prepare a payload.');
+    else {
+      const choices = !c.tested ? ['test'] : c.hangar ? ['launch', 'survey'] : ['build'];
+      control = choices.map(id => button('campaign:mission:' + id, C.missions[id].name + ' · ' + dollars(C.missions[id].cost) + ' · ' + cycles(C.missions[id].cycles),
+        '', s.bank < C.missions[id].cost || c.tech.length < 4 || ((id === 'launch' || id === 'survey') && !!padReason))).join('');
+    }
+    if (atPad) return card('Launch control', paragraph('Flight modules in hangar · ' + c.hangar) + actions(control));
     const research = Object.entries(C.research).map(([id, spec]) => {
       if (c.tech.includes(id)) return paragraph('✓ ' + spec.name);
       if (s.job?.kind === 'research' && s.job.id === id) return paragraph(spec.name + ' · ' + s.job.left + ' work remaining');
       return button('campaign:research:' + id, spec.name + ' · ' + dollars(spec.cost) + ' · ' + spec.work + ' work', '', !!s.job || s.bank < spec.cost);
     }).join('');
-    let control = '';
-    if (c.mission) control = paragraph(C.missions[c.mission.id].name + ' · ' + cycles(c.mission.left) + ' remaining');
-    else {
-      const choices = !c.tested ? ['test'] : c.hangar ? ['launch', 'survey'] : ['build'];
-      control = choices.map(id => button('campaign:mission:' + id, C.missions[id].name + ' · ' + dollars(C.missions[id].cost) + ' · ' + cycles(C.missions[id].cycles),
-        '', s.bank < C.missions[id].cost || c.tech.length < 4)).join('');
-    }
     let operations = paragraph('Complete four research projects in the development slot, test a restart through eclipse, then fabricate and launch a module.') +
+      paragraph((padReason && ['launch', 'survey'].includes(c.mission?.id) ? 'Countdown paused. ' : '') + (padReason || 'Launch pad connected and ready.')) +
+      (!s.buildings.some(b => b.type === 'launchpad') ? buildButton('launchpad', 'Place launch pad · ' + dollars(S.TYPES.launchpad.price)) : '') +
       actions(research) + actions(control);
     if (c.hangar || c.modules) operations += paragraph('The battery payload works through shadow every third cycle. An extra imagery rack earns $900 more in sunlight and carries no battery.');
     if (c.modules) operations += '<div class="orbital-readout' + (s.cycle % 3 === 0 ? ' shadow' : '') + '">' +
@@ -377,6 +382,7 @@
     if (b.type === 'office') return ['Work', 'Upgrades', ...(s.stage >= 2 ? ['Team', 'Finance', 'Market'] : []), ...(s.incident ? ['Incident'] : [])];
     if (b.type === 'studio') return ['Work', 'Team'];
     if (b.type === 'lab') return ['Automation'];
+    if (b.type === 'launchpad') return ['Orbit'];
     if (S.TYPES[b.type].cpu) return ['Deploy', 'Network', ...(b.type === 'datacenter' ? ['Power', ...(s.stage >= 6 ? ['Regions'] : []), ...(s.stage === 8 ? ['Orbit'] : [])] : [])];
     if (b.type === 'relay') return ['Network', ...(s.incident ? ['Incident'] : [])];
     return ['Power'];
@@ -438,7 +444,7 @@
       case 'Network': return hosting(st);
       case 'Power': return powerCard();
       case 'Regions': return cloudConsole(st);
-      case 'Orbit': return orbitalConsole();
+      case 'Orbit': return orbitalConsole(b.type === 'launchpad');
     }
   }
 
@@ -560,7 +566,7 @@
     $('pause').setAttribute('aria-label', running ? 'Pause billing clock' : 'Start billing clock');
     $('speed').textContent = speed + '×';
     for (const tab of $('tabs').querySelectorAll('button')) tab.setAttribute('aria-selected', tab.dataset.action === 'tab:' + opened);
-    $('hotbar').innerHTML = S.BUILD.filter(type => !S.STATIONS.includes(type) || s.stage >= S.TYPES[type].stage).map(type => {
+    $('hotbar').innerHTML = S.BUILD.filter(type => (!S.STATIONS.includes(type) && type !== 'launchpad') || s.stage >= S.TYPES[type].stage).map(type => {
       const spec = S.TYPES[type], locked = s.stage < spec.stage;
       return '<button class="slot type-' + type + (locked ? ' locked' : '') + (tool === type ? ' active' : '') +
         '" data-action="equip:' + type + '" aria-pressed="' + (tool === type) + '" aria-label="' + escape(spec.name) +
@@ -834,8 +840,9 @@
       return;
     }
     if (event.repeat) return;
-    if (event.code.startsWith('Digit')) {
-      const type = S.BUILD.find(id => S.TYPES[id].key === Number(event.code.slice(5)));
+    if (event.code.startsWith('Digit') || event.code === 'KeyP') {
+      const key = event.code === 'KeyP' ? 'P' : Number(event.code.slice(5));
+      const type = S.BUILD.find(id => S.TYPES[id].key === key);
       if (type) { event.preventDefault(); equip(type); }
       return;
     }

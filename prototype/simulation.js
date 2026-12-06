@@ -21,6 +21,7 @@
     vps: { name: 'VPS terminal', key: 3, w: 2, h: 1, price: 45, bill: 26, stage: 1, cpu: 52, color: '#71c2ef', detail: 'Rent 52 compute. The deposit is paid when placed.' },
     rack: { name: 'Colocation rack', key: 4, w: 2, h: 1, price: 320, bill: 32, stage: 4, cpu: 145, color: '#a5d180', detail: 'Own 145 compute in rented rack space.' },
     datacenter: { name: 'Data center', key: 5, w: 3, h: 2, price: 1150, bill: 110, stage: 5, cpu: 320, color: '#f4bc80', detail: '320 compute. Enables external hosting contracts.' },
+    launchpad: { name: 'Launch pad', key: 'P', w: 3, h: 3, price: 12000, bill: 45, stage: 8, color: '#e5aa83', detail: 'A reusable pad for orbital flights. Connect it to the office network.' },
     lab: { name: 'Test lab', key: 6, w: 2, h: 1, price: 75, bill: 5, stage: 2, dev: 1, color: '#f4a39c', detail: '+1 build work and reduces losses from incidents.' },
     coal: { name: 'Coal power station', key: 7, w: 2, h: 2, price: 600, bill: 85, stage: 5, reputationCost: 15, color: '#cea080' },
     gas: { name: 'Gas power station', key: 8, w: 2, h: 2, price: 950, bill: 45, stage: 5, reputationCost: 8, color: '#a5d1e3' },
@@ -28,7 +29,7 @@
     solar: { name: 'Solar power station', key: 0, w: 2, h: 2, price: 2600, bill: 10, stage: 5, reputationCost: 0, color: '#f2ca79' }
   };
   const STATIONS = ['coal', 'gas', 'nuclear', 'solar'];
-  const BUILD = ['relay', 'studio', 'vps', 'rack', 'datacenter', 'lab', ...STATIONS];
+  const BUILD = ['relay', 'studio', 'vps', 'rack', 'datacenter', 'lab', ...STATIONS, 'launchpad'];
   const PRODUCTS = {
     status: { name: 'Status Board', work: 5, demand: 25, growth: 4, max: 57, price: 2, cpu: 1, detail: 'Lightweight monitoring with a steady stream of customers.' },
     backup: { name: 'Backup Vault', work: 8, demand: 20, growth: 5, max: 52, price: 3, cpu: 2, detail: 'Higher paying accounts that each need two compute.' },
@@ -644,7 +645,7 @@
     if (s.stage >= 6) {
       if (productSales && expansion.threeRegions) Campaign.award(s.campaign, 'A Place for Everyone');
       s.campaign.cloudRun = expansion.threeRegions && profit > 0 ? s.campaign.cloudRun + 1 : 0;
-      launchedPayload = Campaign.advance(s);
+      launchedPayload = Campaign.advance(s, base.online);
     }
     const integration = s.campaign.integration;
     if (integration && --integration.left === 0) {

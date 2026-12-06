@@ -160,6 +160,7 @@ dialog p { color: var(--mute); margin: 0 0 15px; }
 .type-coal { --object: #cea080; }
 .type-gas { --object: #a5d1e3; }
 .type-nuclear { --object: #bddb89; }
+.type-launchpad { --object: #e5aa83; }
 .type-solar { --object: #f2ca79; }
 
 .workspace { grid-template-columns: minmax(0, 1fr); position: relative; }

@@ -199,6 +199,27 @@
       g.beginPath(); g.moveTo(9, 25); g.lineTo(18, 7); g.lineTo(27, 25); g.stroke();
       g.fillStyle = '#b5c9bc'; g.fillRect(17, 5, 2, 19); g.fillRect(12, 10, 12, 2);
       dot(g, 18, 6, 2, online ? '#aef1d5' : '#b08376');
+    } else if (b.type === 'launchpad') {
+      // Concrete apron, flame trench and the service gantry beside the launch mount.
+      g.fillStyle = '#818783'; g.fillRect(6, 6, width - 12, height - 12);
+      g.fillStyle = '#424c50'; g.fillRect(53, 48, 16, 54);
+      for (let y = 55; y < 100; y += 6) {
+        g.fillStyle = '#242f35'; g.fillRect(54, y, 14, 3);
+      }
+      dot(g, 61, 45, 29, '#d8bd85'); dot(g, 61, 45, 26, '#414d51');
+      dot(g, 61, 45, 15, '#788386'); dot(g, 61, 45, 11, '#263035');
+      g.fillStyle = '#27363a'; g.fillRect(17, 14, 12, 74);
+      g.strokeStyle = '#e28e68'; g.lineWidth = 3;
+      g.beginPath();
+      for (let y = 17; y < 78; y += 12) {
+        g.moveTo(17, y); g.lineTo(29, y + 12); g.moveTo(29, y); g.lineTo(17, y + 12);
+      }
+      g.stroke();
+      g.fillStyle = '#e6c7a8'; g.fillRect(15, 12, 3, 78); g.fillRect(29, 12, 3, 78);
+      g.fillStyle = '#b46a51'; g.fillRect(17, 23, 37, 5); g.fillRect(17, 47, 29, 4);
+      for (let x = 13; x < 98; x += 13) {
+        g.fillStyle = online ? '#ffe0a4' : '#67665b'; g.fillRect(x, 95, 4, 3);
+      }
     } else if (b.type === 'solar') {
       for (const px of [11, 36]) for (const py of [15, 36]) {
         g.fillStyle = '#b6bcc2'; g.fillRect(px, py, 23, 18);

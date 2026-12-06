@@ -74,8 +74,10 @@ test('research, flight hardware, launch windows and orbital-only profit gate cam
     assert.equal(S.campaignOrder(s, 'research', id).ok, false);
     while (s.job) tick(s);
   }
+  assert.ok(S.build(s, 'launchpad', 37, 24).ok);
   order(s, 'mission', 'test'); tick(s, 2);
   order(s, 'mission', 'build'); tick(s, 4);
+  while (s.buildings.at(-1).buildLeft) tick(s);
   order(s, 'mission', 'launch');
   s.incident = { id: 'window', resolution: 'accepted' };
   tick(s);
@@ -130,6 +132,8 @@ test('a bootstrapped fleet can earn a billion-dollar valuation, close three roun
 test('a launch cue occurs once when the module reaches orbit after any missed window', () => {
   const s = orbitalSave();
   s.campaign.tested = true;
+  assert.ok(S.build(s, 'launchpad', 37, 24).ok);
+  tick(s, S.buildCycles('launchpad'));
   for (const payload of ['launch', 'survey']) {
     order(s, 'mission', 'build');
     for (let i=0;i<4;i++) assert.equal(S.closeCycle(s).launchedPayload, undefined);
@@ -140,5 +144,46 @@ test('a launch cue occurs once when the module reaches orbit after any missed wi
     assert.equal(s.campaign.mission.left, 1);
     assert.equal(S.closeCycle(s).launchedPayload, payload);
     assert.equal(S.closeCycle(s).launchedPayload, undefined);
+  }
+});
+
+test('both payloads require a completed connected pad; booked flights resume without spending twice', () => {
+  for (const payload of ['launch', 'survey']) {
+    let s = orbitalSave();
+    s.campaign.hangar = 1;
+    function blocked(reason) {
+      const bank = s.bank;
+      const result = S.campaignOrder(s, 'mission', payload);
+      assert.equal(result.ok, false);
+      assert.match(result.message, reason);
+      assert.equal(s.bank, bank);
+      assert.equal(s.campaign.hangar, 1);
+      assert.equal(s.campaign.mission, null);
+    }
+    blocked(/Build a launch pad/);
+    assert.ok(S.build(s, 'launchpad', 37, 24).ok);
+    blocked(/under construction/);
+    tick(s, S.buildCycles('launchpad'));
+    const pad = s.buildings.at(-1);
+    pad.x = 70;
+    blocked(/Connect a completed/);
+    pad.x = 37;
+    const bank = s.bank;
+    order(s, 'mission', payload);
+    assert.equal(s.bank, bank - S.Campaign.missions[payload].cost);
+    assert.equal(s.campaign.hangar, 0);
+    tick(s);
+    s.buildings.pop();
+    s = S.restore(JSON.parse(JSON.stringify(s)));
+    const remaining = s.campaign.mission.left;
+    assert.equal(S.closeCycle(s).launchedPayload, undefined);
+    assert.equal(s.campaign.mission.left, remaining);
+    assert.equal(s.campaign.modules, 0);
+    assert.ok(S.build(s, 'launchpad', 37, 24).ok);
+    tick(s, S.buildCycles('launchpad'));
+    assert.equal(s.campaign.mission.left, remaining);
+    tick(s, remaining - 1);
+    assert.equal(S.closeCycle(s).launchedPayload, payload);
+    assert.equal(s.campaign.modules, 1);
   }
 });

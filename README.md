@@ -4,13 +4,13 @@ A single-player software factory game. Build sellable products, decide how to fu
 
 ## Play on Windows
 
-Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.14.0/SoftwareFactorio-Setup-0.14.0-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
+Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.15.0/SoftwareFactorio-Setup-0.15.0-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
 
 The Windows installer is unsigned. Windows may show a publisher prompt.
 
 ## Play on an M1 MacBook Air
 
-On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.14.0/SoftwareFactorio-0.14.0-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
+On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.15.0/SoftwareFactorio-0.15.0-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
 
 This prototype is ad-hoc signed. If macOS asks for approval because Apple has not notarized it, try opening the app once, then choose **System Settings → Privacy & Security → Open Anyway**. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
 
@@ -92,7 +92,7 @@ Growth, release work, salaries, and incident effects settle once per cycle. A pr
 
 - **Regional cloud.** Use the world map to find the West (x0–34), Central (x35–50) and East (x51 onward) regions. Place a data center by its top-left tile in a new region and connect it with relays. Serve usage customers from two regions for one cycle, sign a premium reservation, enable standby routing and pass a failover drill. The primary region sits out the drill. Products and the original tenant have first claim on capacity.
 - **Hyperscaler.** Keep three regions serving usage customers while meeting the premium reservation and earning a profit for three consecutive cycles. Fleet orders scale both regional demand and operating costs tenfold after construction. Larger orders unlock the scale needed for public markets.
-- **Space data centers.** Research power storage, cooling, communications and recovery using the development slot. Pass the ground test, fabricate a module and book a launch. When a flight reaches orbit, a short skippable cutscene shows liftoff and the module deploying its solar arrays. Battery payloads support eclipse operations. Survey payloads earn more in sunlight. After the first internal job, sign the imagery contract. Earth backup can cover a downlink failure. Each module contributes to a replacement fund that pays for periodic shipments.
+- **Space data centers.** Research power storage, cooling, communications and recovery using the development slot. Pass the ground test and fabricate a module. Place a **Launch pad** with **P** or the build palette and connect it to the office network. The reusable 3×3 pad costs $12,000 and takes 14 billing cycles to finish. Book either payload from the pad or a connected data center’s **Orbit** console. If all pads go offline, the countdown pauses and resumes once a pad is ready. When a flight reaches orbit, a short skippable cutscene shows liftoff and the module deploying its solar arrays. Battery payloads support eclipse operations. Survey payloads earn more in sunlight. After the first internal job, sign the imagery contract. Earth backup can cover a downlink failure. Each module contributes to a replacement fund that pays for periodic shipments.
 - **Campaign victory.** Earn positive orbital profit after operating costs and replacement savings for three consecutive cycles, including a paid orbital contract in that run. The terrestrial business can finance expansion but cannot satisfy the orbital profit target. Keep playing to expand either fleet after victory.
 
 **Mergers and acquisitions.** A funding round that values your company at $100 million or more opens the Finance desk’s deal room at the office. Buy a target with cash to retain your stake or issue shares in a stock merger to preserve cash. One integration can run at a time. Once it finishes, the subsidiary contributes revenue and expenses each cycle. Kiln Build Systems also adds engineering capacity. Deals remain available after an IPO.
