@@ -178,3 +178,7 @@ dialog p { color: var(--mute); margin: 0 0 15px; }
 #site-outline { position: absolute; pointer-events: none; border: 2px solid #def5af; border-radius: 3px; box-shadow: 0 0 0 1px #243523; }
 .toast { z-index: 4; }
 #world.deploying { cursor: crosshair; }
+
+.rack-requirements { list-style: none; margin: 8px 0; padding: 0; font-size: 12px; }
+.rack-requirements li { margin: 4px 0; }
+.rack-requirements b { color: var(--accent); }

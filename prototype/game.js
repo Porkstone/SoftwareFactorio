@@ -143,9 +143,9 @@
       return s.products.status.status === 'ready' ? 'Click a connected VPS to deploy Status Board.' : 'Development is underway at the office.';
     }
     return [
-      '', '', 'Build updates at the office. Deploy at a connected host.',
-      'Build a second product and sign a reliability contract at a host.',
-      'Place a rack and set its routing to owned capacity first.',
+      '', '', 'Earn revenue from returning customers in a profitable cycle to reach Software portfolio.',
+      'Unlock the colocation rack: fulfill the reliability contract and earn revenue from two products in one profitable cycle. Press 4 for progress.',
+      'Colocation rack unlocked. Press 4 to place it, then set Network routing to owned capacity first.',
       'Build a data center and sign its hosting contract.',
       'Open a data center to manage regional routing and failover.',
       'Manage the three-region fleet at a data center.',
@@ -192,13 +192,39 @@
       (honors.length ? card('Achievements', paragraph(honors.join(' · '))) : '');
   }
 
+  function rackGuide() {
+    const requiredStage = S.TYPES.rack.stage;
+    if (s.stage >= requiredStage) return '';
+    const contract = S.CONTRACTS.reliability;
+    const fulfilled = s.fulfilled.includes('reliability');
+    const progress = fulfilled ? contract.cycles : (s.contract?.id === 'reliability' ? s.contract.successes : 0);
+    const paid = s.last?.productSales ?? 0;
+    const profit = s.last?.profit;
+    const check = (done, text) => '<li><b>' + (done ? '✓' : '○') + '</b> ' + escape(text) + '</li>';
+    let next;
+    if (s.stage === 1) next = 'First deploy Status Board on a connected VPS. Then serve returning customers in a profitable cycle to reach Software portfolio.';
+    else if (s.stage === 2) next = 'First reach Software portfolio: serve returning customers in a profitable cycle.';
+    else if (!fulfilled && !s.contract) next = 'Click a connected VPS → Network → Sign reliability contract. Have ' + contract.cpu + ' compute online to sign.';
+    else if (Object.values(s.products).filter(p => p.status === 'live').length < 2) next = 'Build Backup Vault or Report Runner at the office, then deploy it to a connected host.';
+    else if (paid < 2) next = 'Leave enough connected compute after the contract and first product for the second product to serve customers. Add a VPS if needed.';
+    else if (!fulfilled) next = 'Keep at least ' + pct(contract.target) + ' of the contract’s ' + contract.cpu + ' compute supplied for ' + cycles(contract.cycles) + ' in a row.';
+    else next = 'Keep both products serving and bring income above operating costs at the next settlement.';
+    return card('Unlock the colocation rack', paragraph('Stage ' + requiredStage + ' · ' + S.STAGES[requiredStage - 1].name +
+      '. Complete the contract once. Product sales and profit must qualify in the same billing cycle.') +
+      '<ul class="rack-requirements">' +
+      check(fulfilled, contract.name + ' · ' + progress + '/' + contract.cycles + ' consecutive cycles at ' + pct(contract.target) + ' or better') +
+      check(paid >= 2, 'Different products earning revenue last cycle · ' + paid + ' of 2 needed') +
+      check(profit > 0, 'Positive profit last cycle · ' + (profit == null ? 'Awaiting first settlement' : dollars(profit))) +
+      '</ul>' + paragraph(next), 'goal');
+  }
+
   function inventory() {
-    return '<div class="selections">' + paragraph('Select an item, then left-click a clear tile within eight tiles of the player.') +
+    return rackGuide() + '<div class="selections">' + paragraph('Select an item, then left-click a clear tile within eight tiles of the player.') +
       '</div>' + S.BUILD.map(type => {
         const spec = S.TYPES[type], locked = s.stage < spec.stage;
-        return '<button class="inventory-item type-' + type + (tool === type ? ' active' : '') + '" data-action="equip:' + type + '"' + (locked ? ' disabled' : '') +
+        return '<button class="inventory-item type-' + type + (tool === type ? ' active' : '') + '" data-action="equip:' + type + '"' + (locked && type !== 'rack' ? ' disabled' : '') +
           '><span class="symbol" aria-hidden="true">' + SYMBOLS[type] + '</span><span><strong>' + escape(spec.name) + '</strong>' + paragraph(cycles(S.buildCycles(type)) + ' to build. ' + (locked ?
-            'Unlocks at ' + S.STAGES[spec.stage - 1].name + '.' : equipmentDetail(type) + ' ' + dollars(spec.bill) + '/cycle.')) +
+            'Unlocks at ' + S.STAGES[spec.stage - 1].name + (type === 'rack' ? '. Click for requirements.' : '.') : equipmentDetail(type) + ' ' + dollars(spec.bill) + '/cycle.')) +
           '</span><span class="metric">' + dollars(spec.price) + '</span></button>';
       }).join('');
   }
@@ -398,10 +424,10 @@
     refresh();
   }
 
-  function openPalette() {
+  function openPalette(showRequirements = false) {
     if (map) toggleMap();
     picked = null; releaseInHand = null; tool = null;
-    palette = !palette;
+    palette = showRequirements || !palette;
     $('reports').hidden = true;
     $('site-body').scrollTop = 0;
     refresh();
@@ -491,7 +517,7 @@
       const spec = S.TYPES[type], locked = s.stage < spec.stage;
       return '<button class="slot type-' + type + (locked ? ' locked' : '') + (tool === type ? ' active' : '') +
         '" data-action="equip:' + type + '" aria-pressed="' + (tool === type) + '" aria-label="' + escape(spec.name) +
-        '" title="' + escape(spec.key + ' ' + spec.name + (locked ? ' · locked' : ' · ' + dollars(spec.price))) +
+        '" title="' + escape(spec.key + ' ' + spec.name + (locked ? (type === 'rack' ? ' · Show unlock requirements' : ' · locked') : ' · ' + dollars(spec.price))) +
         '"><kbd>' + spec.key + '</kbd><span class="symbol" aria-hidden="true">' + SYMBOLS[type] + '</span></button>';
     }).join('');
     $('selection-hint').textContent = releaseInHand ? S.PRODUCTS[releaseInHand].name + ' · Click a connected host to deploy · Q clear' : tool ? S.TYPES[tool].name + ' · ' + dollars(S.TYPES[tool].price) + (S.STATIONS.includes(tool) ? ' · ' + (S.TYPES[tool].reputationCost ? '−' + S.TYPES[tool].reputationCost + ' reputation' : 'Reputation neutral') : '') + ' · ' + cycles(S.buildCycles(tool)) + ' · Left click place · Q clear' : 'Click a facility to work · E to build';
@@ -507,6 +533,7 @@
   function equip(type, fresh = false) {
     const spec = S.TYPES[type];
     if (!S.BUILD.includes(type)) return;
+    if (type === 'rack' && s.stage < spec.stage) return openPalette(true);
     if (s.stage < spec.stage) return toast('Unlocks at ' + S.STAGES[spec.stage - 1].name + '.', false);
     if (map) toggleMap();
     palette = false; releaseInHand = null; picked = null; $('reports').hidden = true;

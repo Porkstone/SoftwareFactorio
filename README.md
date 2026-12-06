@@ -4,13 +4,13 @@ A single-player software factory game. Build sellable products, decide how to fu
 
 ## Play on Windows
 
-Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.9.1/SoftwareFactorio-Setup-0.9.1-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
+Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.9.2/SoftwareFactorio-Setup-0.9.2-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
 
 The Windows installer is unsigned. Windows may show a publisher prompt.
 
 ## Play on an M1 MacBook Air
 
-On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.9.1/SoftwareFactorio-0.9.1-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
+On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.9.2/SoftwareFactorio-0.9.2-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
 
 This prototype is ad-hoc signed. If macOS asks for approval because Apple has not notarized it, try opening the app once, then choose **System Settings → Privacy & Security → Open Anyway**. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
 
@@ -42,6 +42,8 @@ To playtest a fresh company, click the gold **↻ Start again** button at the to
 Investors value the company before investment at 5–15 times its total operating profit over the last five completed billing cycles. Losses count against the total. One profitable cycle earns 5×, and each additional profitable cycle adds 2.5×. A pitch needs five results and positive total profit. For example, $100 total profit across four profitable cycles and one loss gives a $1,250 pre-money valuation. A $250 investment at that valuation buys 16.7% of the company. Terms stay fixed once offered.
 
 ### Construction
+
+**Unlocking the colocation rack.** Press **4** while the rack is locked to see your live checklist. At stage 3, open a connected VPS, choose **Network**, and sign the **Reliability contract**. Signing needs 24 online compute. Supply at least 90% of the contract for two consecutive cycles. Build a second distinct product at the office and deploy it to a connected host. After the contract is fulfilled, any settlement with paying customers on two products and positive profit unlocks **Owned servers**. The settlement that finishes the contract can also unlock the rack. Each rack costs $320 to place and takes six cycles to build.
 
 Pay the purchase price when placing equipment. Each site reserves its footprint and advances at every billing settlement, even while the team is building software or another facility. The build palette (E) shows the lead time before purchase. Click a construction site to see its remaining build time. Operating bills start with the first cycle after completion, and a completed facility needs a network connection to provide service.
 
