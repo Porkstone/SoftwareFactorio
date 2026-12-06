@@ -26,6 +26,10 @@ button.danger { color: var(--danger); }
 .app { height: 100dvh; display: grid; grid-template-rows: 64px minmax(0, 1fr); min-width: 750px; }
 .top { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 0 15px; background: #152021; border-bottom: 1px solid #49605a; z-index: 1; }
 .brand { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.restart { flex: none; white-space: nowrap; background: #efd198; color: #302714; border-color: #efd198; }
+.restart:hover { background: #ffe5b5; border-color: #ffe5b5; }
+#help-dialog .dialog-buttons { margin: 10px 0 14px; }
+@media (max-width: 950px) { .brand .brand-icon { display: none; } }
 .brand > div { min-width: 0; }
 #company-label { display: block; max-width: 26ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brand h1 { font-size: 17px; margin: 0; line-height: 1.16; letter-spacing: -.02em; white-space: nowrap; }

@@ -16,7 +16,7 @@
 <body>
   <main class="app">
     <header class="top">
-      <div class="brand"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span><div><h1>Software Factorio</h1><span id="company-label"></span></div></div>
+      <div class="brand"><button class="restart" data-action="reset" aria-haspopup="dialog" aria-controls="reset-dialog"><span aria-hidden="true">↻</span> Start again</button><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span><div><h1>Software Factorio</h1><span id="company-label"></span></div></div>
       <div class="telemetry" aria-label="Business metrics">
         <div><span>Bank</span><strong id="bank">$0</strong></div>
         <div><span>Last cycle</span><strong id="profit">—</strong></div>
@@ -44,7 +44,6 @@
           <button data-action="inventory">Build <kbd>E</kbd></button>
           <button id="reports-button" data-action="reports" aria-expanded="false">Reports</button>
           <button data-action="map" title="Map (Tab or M)"><span aria-hidden="true">▧</span> Map <kbd>Tab</kbd></button>
-          <button data-action="reset">Start again</button>
           <button data-action="help" title="Controls and save menu (Esc)"><span aria-hidden="true">?</span> Help</button>
         </nav>
         <div class="map-tools" id="map-tools" hidden>
@@ -90,6 +89,7 @@
   <dialog id="help-dialog">
     <form method="dialog"><button class="dismiss" aria-label="Close controls">×</button></form>
     <h2>Field manual</h2>
+    <div class="dialog-buttons"><button data-action="save">Save now</button><button data-action="reset" class="danger">Start a new game</button></div>
     <p>Earn a commission, build a connected VPS terminal, then ship software. The billing clock runs while you play. Use 1×, 2× or 4× speed or pause it. This manual pauses the clock. Click the office or a dev studio to start software. Click a connected VPS, rack or data center to deploy. Test labs manage automation, and the office handles staffing, finance and incidents.</p>
     <dl class="bindings">
       <div><dt><kbd>W A S D</kbd></dt><dd>Walk or pan the map</dd></div>
@@ -104,10 +104,9 @@
       <div><dt><kbd>Alt</kbd> / <kbd>F9</kbd></dt><dd>Toggle labels / center on player and reset zoom</dd></div>
       <div><dt><kbd>Esc</kbd></dt><dd>Close map or inventory, clear equipment, or open this manual</dd></div>
     </dl>
-    <div class="dialog-buttons"><button data-action="save">Save now</button><button data-action="reset" class="danger">Start a new game</button></div>
   </dialog>
-  <dialog id="reset-dialog">
-    <h2>Replace this save?</h2><p>Starting again replaces this company and its saved progress. Your new company starts at the office with an empty Bank.</p>
+  <dialog id="reset-dialog" aria-labelledby="reset-title">
+    <h2 id="reset-title">Replace this save?</h2><p>Starting again replaces this company and its saved progress. Your new company starts at the office with an empty Bank.</p>
     <form method="dialog" class="dialog-buttons"><button autofocus>Keep playing</button><button type="button" class="danger" data-action="confirm-reset">Start new game</button></form>
   </dialog>
   <dialog id="launch-dialog" aria-labelledby="launch-title" aria-describedby="launch-caption">

@@ -4,13 +4,13 @@ A single-player software factory game. Build sellable products, decide how to fu
 
 ## Play on Windows
 
-Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.9.0/SoftwareFactorio-Setup-0.9.0-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
+Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.9.1/SoftwareFactorio-Setup-0.9.1-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
 
 The Windows installer is unsigned. Windows may show a publisher prompt.
 
 ## Play on an M1 MacBook Air
 
-On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.9.0/SoftwareFactorio-0.9.0-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
+On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.9.1/SoftwareFactorio-0.9.1-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
 
 This prototype is ad-hoc signed. If macOS asks for approval because Apple has not notarized it, try opening the app once, then choose **System Settings → Privacy & Security → Open Anyway**. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
 
@@ -35,7 +35,7 @@ Hire up to two executives of each kind at the **Team** desk. Each advertising ex
 
 Every 20–32 cycles a macroeconomic downturn can close 10–25% of active product customers, rounded to whole customers. A closed business stops buying seats. New prospects open over time, and organic customers gradually replace lost subscriptions. The office’s **Market** desk records campaign results and the latest downturn.
 
-To playtest a fresh company, click **Start again** above the yard and confirm. **Keep playing** preserves your save.
+To playtest a fresh company, click the gold **↻ Start again** button at the top left, beside the game title, then confirm with **Start new game**. **Keep playing** preserves your save.
 
 ### Fundraising
 
