@@ -6,6 +6,7 @@
   const SAVE_KEY = 'software-factorio-prototype-v1';
   const SYMBOLS = { relay: '✛', studio: '⌘', vps: '▤', rack: '▥', datacenter: '▦', lab: '◇', coal: '▰', gas: '♨', nuclear: '☢', solar: '☀' };
   const DURATION = 28;
+  const visits = window.ExecutiveVisits.create();
   let s = load() || S.create(), net = S.network(s);
   let view = { x: s.player.x, y: s.player.y, zoom: 36 };
   let map = null, opened = 'ops', tool = null, picked = null, rotation = 0, labels = true;
@@ -334,7 +335,7 @@
   function team(st) {
     const executives = Object.entries(S.Market.roles).map(([role, spec]) => card(spec.name,
       paragraph(s.market[role] + '/2 hired · $' + spec.wage + '/cycle each · +' + spec.bonus + ' percentage points to ' +
-        (role === 'advertising' ? 'ad response' : 'sales closing') + ' per executive.' + (role === 'sales' ? ' Handles outstanding campaign pitches each billing cycle.' : '')) + actions(
+        (role === 'advertising' ? 'ad response' : 'sales closing') + ' per executive.' + (role === 'sales' ? ' Visits customers and follows up campaign leads.' : ' Visits prospects to promote your products.')) + actions(
         button('recruit:' + role, 'Hire · $' + spec.wage + '/cycle', '', s.market[role] >= 2 || s.bank < st.bills + spec.wage),
         button('release-exec:' + role, 'Release', '', !s.market[role])))).join('');
     return s.stage >= 2 ? card('Team and AI', paragraph(s.staff + ' developers · ' + s.credits + ' AI credits · ' + st.dev + ' base work/cycle') +
@@ -507,6 +508,7 @@
   }
 
   function refresh() {
+    visits.sync(s);
     net = S.network(s);
     const st = S.stats(s);
     const release = s.products[releaseInHand];
@@ -861,6 +863,7 @@
   function render(now) {
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
+    visits.update(running && !document.querySelector('dialog[open]') ? dt * speed : 0);
     const distance = walk(dt);
     walkDistance = distance ? walkDistance + distance : 0;
     if (mining && now >= mining.end) {
@@ -886,13 +889,21 @@
         hover = mining?.id === b.id ? 'Dismantling…' : S.TYPES[b.type].name + ' · ' + facilityStatus(b) + ' · Click to manage';
       }
     }
+    if (pointer && !tool && !releaseInHand) {
+      const point = W.at(map || view, canvas.clientWidth, canvas.clientHeight, pointer.x, pointer.y);
+      const worker = visits.crew.find(w => Math.abs(w.x - point.x) < .34 && Math.abs(w.y - .16 - point.y) < .48);
+      if (worker) {
+        const destination = !worker.shop || worker.returning ? 'Office' : worker.shop.name + (worker.shop.product ? ' · Customer' : ' · Prospect');
+        hover = S.Market.roles[worker.role].name + ' · ' + (worker.meeting ? 'Visiting ' : '') + destination;
+      }
+    }
     if (lastHover !== hover) {
       const info = $('cursor-info');
       info.hidden = !hover; info.textContent = hover;
       lastHover = hover;
     }
     positionField();
-    W.draw(canvas, s, map || view, { map: Boolean(map), network: net, view, facing, walkDistance, labels, deploying: !!releaseInHand, pointer: cell, tool, rotation, placement: validity });
+    W.draw(canvas, s, map || view, { map: Boolean(map), network: net, executives: visits.crew, view, facing, walkDistance, labels, deploying: !!releaseInHand, pointer: cell, tool, rotation, placement: validity });
     if (now > nextMini) {
       W.minimap(mini, s, canvas, view, net);
       $('coords').textContent = Math.floor(s.player.x) + ' / ' + Math.floor(s.player.y) + ' · C' + s.cycle;

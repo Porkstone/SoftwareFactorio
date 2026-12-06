@@ -296,6 +296,20 @@
     g.restore();
   }
 
+  const staffColors = { sales: '#a8d9ff', advertising: '#ffb592' };
+  function drawStaffLabels(g, crew, scale, ox, oy) {
+    g.font = 'bold 9px monospace';
+    for (const worker of crew) {
+      const sales = worker.role === 'sales';
+      g.textAlign = sales ? 'right' : 'left';
+      const x = worker.x * scale + ox + (sales ? -3 : 3), y = worker.y * scale + oy - .56 * scale;
+      const label = (sales ? 'SALES' : 'ADS') + (worker.meeting ? ' · VISIT' : '');
+      const width = g.measureText(label).width + 4;
+      g.fillStyle = '#172520ed'; g.fillRect(sales ? x - width : x, y - 10, width, 12);
+      g.fillStyle = staffColors[worker.role]; g.fillText(label, x + (sales ? -2 : 2), y - 1);
+    }
+  }
+
   function draw(canvas, s, camera, options) {
     ensureRasters();
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -343,6 +357,9 @@
         g.fillStyle = b.closedAt ? '#898e89' : b.product ? '#80dfa4' : '#ffb86e';
         g.fillRect(b.x, b.y, 1, 1);
       }
+      for (const worker of options.executives) {
+        dot(g, worker.x, worker.y, Math.max(.21, 2.6 / scale), staffColors[worker.role]);
+      }
       const view = options.view;
       g.strokeStyle = '#ecf3d3a0'; g.lineWidth = 1 / scale;
       g.strokeRect(view.x - w / (2 * view.zoom), view.y - h / (2 * view.zoom), w / view.zoom, h / view.zoom);
@@ -358,6 +375,10 @@
         }
       }
       for (const b of s.market.businesses) storefront(g, b);
+      for (const worker of options.executives) {
+        root.SoftwareAvatar.draw(g, worker.x * TILE, worker.y * TILE, worker.facing,
+          worker.distance, time, reducedMotion.matches, worker.role);
+      }
       root.SoftwareAvatar.draw(g, s.player.x * TILE, s.player.y * TILE, options.facing,
         options.walkDistance, time, reducedMotion.matches);
 
@@ -413,6 +434,9 @@
         g.fillStyle = b.closedAt ? '#c1c2b7' : b.product ? '#a1e7b4' : '#ffd0a2';
         g.fillText(label, x, y);
       }
+    }
+    if (!options.map && options.labels && scale >= 21 && options.executives.length) {
+      drawStaffLabels(g, options.executives, scale, ox, oy);
     }
     if (sales.length) drawSales(g, scale, ox, oy, time);
     if (net.grid.unpowered.size) {
