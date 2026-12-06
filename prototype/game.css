@@ -127,6 +127,10 @@ dialog h2 { font-size: 22px; margin: 0 0 6px; }
 dialog p { color: var(--mute); margin: 0 0 15px; }
 .dismiss { position: absolute; top: 8px; right: 8px; padding: 3px 9px; }
 .bindings { margin: 0 0 14px; }
+.audio-settings { display: grid; grid-template-columns: auto 1fr 4ch; align-items: center; gap: 5px 12px; margin: 0 0 14px; padding: 6px 12px 10px; border: 1px solid var(--line); border-radius: 6px; }
+.audio-settings legend { padding: 0 5px; font-weight: 650; }
+.audio-settings input { width: 100%; accent-color: var(--accent); }
+.audio-settings output { text-align: right; font: 12px var(--mono); }
 .bindings div { display: grid; grid-template-columns: minmax(130px, auto) 1fr; gap: 8px; align-items: center; padding: 5px 0; border-top: 1px solid var(--line); }
 .bindings dd { margin: 0; color: var(--mute); }
 .dialog-buttons { display: flex; flex-wrap: wrap; gap: 6px; }

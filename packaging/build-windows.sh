@@ -35,7 +35,7 @@ unzip -q "$cache_dir/$runtime" -d "$payload"
 mv -- "$payload/electron.exe" "$payload/SoftwareFactorio.exe"
 rm -f -- "$payload/resources/default_app.asar"
 mkdir -p -- "$payload/resources/app"
-cp -- "$repo/prototype/"{package.json,main.cjs,index.html,game.css,campaign.js,market.js,simulation.js,avatar.js,world.js,launch.js,game.js} "$payload/resources/app/"
+cp -- "$repo/prototype/"{package.json,main.cjs,index.html,game.css,campaign.js,market.js,simulation.js,avatar.js,world.js,launch.js,audio.js,game.js} "$payload/resources/app/"
 
 "$compiler" "-DVERSION=$version" "-DINSTALLER=$stage/$installer" "-DPAYLOAD=$payload" "$repo/packaging/windows.nsi"
 mv -f -- "$stage/$installer" "$output"

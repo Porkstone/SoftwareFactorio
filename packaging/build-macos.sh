@@ -27,7 +27,7 @@ mv "$stage/Electron.app" "$app"
 resources="$app/Contents/Resources"
 rm "$resources/default_app.asar"
 mkdir "$resources/app"
-cp "$repo/prototype/"{package.json,main.cjs,index.html,game.css,campaign.js,market.js,simulation.js,avatar.js,world.js,launch.js,game.js} "$resources/app/"
+cp "$repo/prototype/"{package.json,main.cjs,index.html,game.css,campaign.js,market.js,simulation.js,avatar.js,world.js,launch.js,audio.js,game.js} "$resources/app/"
 mv "$stage/LICENSE" "$stage/LICENSES.chromium.html" "$resources/"
 python3 - "$app/Contents/Info.plist" "$version" <<'PY'
 import plistlib

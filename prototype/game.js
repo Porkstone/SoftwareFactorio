@@ -53,8 +53,9 @@
     toastTimer = setTimeout(() => { node.hidden = true; }, 3300);
   }
 
-  function commit(result, notify = true) {
-    if (notify) toast(result.message, result.ok);
+  function commit(result, cue) {
+    toast(result.message, result.ok);
+    if (result.ok && cue) window.GameAudio.play(cue);
     if (result.ok) { refresh(); save(); }
   }
 
@@ -566,7 +567,12 @@
       while (elapsed >= DURATION) {
         elapsed -= DURATION;
         const wasComplete = s.complete;
+        const previousDeployments = s.deployments, previousIncident = s.incident;
         const { launchedPayload, newCustomers } = S.closeCycle(s);
+        if (launchedPayload) window.GameAudio.play('launch');
+        else if (s.incident && s.incident !== previousIncident) window.GameAudio.play('incident');
+        else if (newCustomers.length) window.GameAudio.play('sale');
+        else if (s.deployments > previousDeployments) window.GameAudio.play('deploy');
         W.showSales(newCustomers);
         refresh();
         const won = !wasComplete && s.complete;
@@ -658,14 +664,14 @@
       case 'sales-pitch': {
         const result = S.Market.pitch(s, arg, n, S.log);
         if (result.ok) W.showSales(result.newCustomers);
-        return commit(result);
+        return commit(result, result.newCustomers?.length ? 'sale' : null);
       }
       case 'advertise': return commit(S.Market.advertise(s, arg, n));
       case 'recruit': return commit(S.staffExecutive(s, arg, 1));
       case 'release-exec': return commit(S.staffExecutive(s, arg, -1));
-      case 'commission': return commit(S.commission(s));
-      case 'project': return commit(S.startProduct(s, arg));
-      case 'update': return commit(S.startUpdate(s, arg));
+      case 'commission': return commit(S.commission(s), 'work');
+      case 'project': return commit(S.startProduct(s, arg), 'work');
+      case 'update': return commit(S.startUpdate(s, arg), 'work');
       case 'policy': return commit(S.setPolicy(s, arg, n));
       case 'carry': {
         chooseSite(null);
@@ -673,7 +679,7 @@
         tool = null;
         return refresh();
       }
-      case 'deploy': return commit(S.deploy(s, arg, picked));
+      case 'deploy': return commit(S.deploy(s, arg, picked), 'deploy');
       case 'contract': return commit(S.sign(s, arg));
       case 'price': return commit(S.price(s, arg, Number(n)));
       case 'priority':
@@ -742,7 +748,7 @@
       const id = releaseInHand;
       chooseSite(b, 'Deploy');
       handle('deploy:' + id);
-    } else if (event.button === 0 && tool) commit(S.build(s, tool, x, y, rotation));
+    } else if (event.button === 0 && tool) commit(S.build(s, tool, x, y, rotation), 'build');
     else if (event.button === 0) chooseSite(b);
     else if (event.button === 2 && b && S.BUILD.includes(b.type)) mining = { id: b.id, end: performance.now() + 400 };
   });
@@ -860,7 +866,7 @@
     if (mining && now >= mining.end) {
       const cell = cursor(), id = mining.id;
       mining = null;
-      if (cell && S.objectAt(s, cell.x, cell.y)?.id === id) commit(S.remove(s, id));
+      if (cell && S.objectAt(s, cell.x, cell.y)?.id === id) commit(S.remove(s, id), 'salvage');
     }
     if (focusPlayer && !map) { view.x = s.player.x; view.y = s.player.y; }
     const cell = map ? null : cursor();
