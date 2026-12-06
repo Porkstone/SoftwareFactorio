@@ -4,13 +4,13 @@ A single-player software factory game. Build sellable products, decide how to fu
 
 ## Play on Windows
 
-Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.10.1/SoftwareFactorio-Setup-0.10.1-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
+Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.10.2/SoftwareFactorio-Setup-0.10.2-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
 
 The Windows installer is unsigned. Windows may show a publisher prompt.
 
 ## Play on an M1 MacBook Air
 
-On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.10.1/SoftwareFactorio-0.10.1-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
+On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.10.2/SoftwareFactorio-0.10.2-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
 
 This prototype is ad-hoc signed. If macOS asks for approval because Apple has not notarized it, try opening the app once, then choose **System Settings → Privacy & Security → Open Anyway**. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
 

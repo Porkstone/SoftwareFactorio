@@ -575,7 +575,7 @@
       if (p.status === 'live') organic[id] = organicDemand(s, id, base.reputation);
     }
     Market.economy(s, organic, log);
-    Market.advanceAds(s, log);
+    const newCustomers = Market.advanceAds(s, log);
     const adSpend = s.market.prepaid;
     s.market.prepaid = 0;
     if (adSpend) rows.push({ name: 'Local advertising', detail: 'Prepaid campaign', value: -adSpend });
@@ -649,7 +649,7 @@
       s.strikes++;
       log(s, 'Incident reported: ' + EVENTS[id].title + '.');
     }
-    return { ...ok('Billing cycle closed.'), launchedPayload };
+    return { ...ok('Billing cycle closed.'), launchedPayload, newCustomers };
   }
 
   function campaignOrder(s, action, arg) {

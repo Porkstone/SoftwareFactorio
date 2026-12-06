@@ -233,6 +233,55 @@
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = color; g.fill();
   }
 
+  const sales = [];
+  const noteSpread = [0, -1, 1, -.5, .5];
+  const saleDuration = 1.8; // Seconds from the first note to the last.
+  function showSales(customers) {
+    const start = performance.now() / 1000;
+    for (const shop of customers) sales.push({ x: shop.x + .5, y: shop.y + .45, start });
+  }
+  function clearSales() { sales.length = 0; }
+
+  function banknote(g) {
+    g.fillStyle = '#193f32'; g.fillRect(-8, -5, 16, 10);
+    g.fillStyle = '#d8f3aa'; g.fillRect(-7, -4, 14, 8);
+    g.fillStyle = '#6fb880'; g.fillRect(-6, -3, 12, 6);
+    g.fillStyle = '#285c44'; g.fillRect(-2, -3, 4, 6);
+    g.fillStyle = '#f0ffbb'; g.fillRect(-1, -2, 2, 4);
+    g.fillRect(-5, -1, 1, 2); g.fillRect(4, -1, 1, 2);
+  }
+
+  function drawSales(g, scale, ox, oy, time) {
+    const size = S.clamp(scale / TILE, .7, 1.6);
+    for (let i = sales.length - 1; i >= 0; i--) {
+      const sale = sales[i], age = (time - sale.start) / saleDuration;
+      if (age >= 1) { sales.splice(i, 1); continue; }
+      const x = sale.x * scale + ox, y = sale.y * scale + oy;
+      g.save();
+      g.translate(x, y);
+      g.scale(size, size);
+      if (reducedMotion.matches) {
+        g.translate(0, -19);
+        banknote(g);
+      } else {
+        for (let note = 0; note < noteSpread.length; note++) {
+          const t = (age - note * .075) / .7;
+          if (t < 0 || t >= 1) continue;
+          const spread = noteSpread[note];
+          const flutter = Math.sin(t * 8 + note);
+          g.save();
+          g.translate(spread * 29 * t + flutter * 3 * t, -72 * t + 25 * t * t);
+          g.rotate(spread * .3 + flutter * .15);
+          g.scale(1, .75 + .25 * Math.cos(t * 9 + note));
+          g.globalAlpha = Math.min(1, (1 - t) * 4);
+          banknote(g);
+          g.restore();
+        }
+      }
+      g.restore();
+    }
+  }
+
   function powerWarning(g, x, y, radius, brightness) {
     g.save();
     g.translate(x, y);
@@ -365,6 +414,7 @@
         g.fillText(label, x, y);
       }
     }
+    if (sales.length) drawSales(g, scale, ox, oy, time);
     if (net.grid.unpowered.size) {
       const brightness = reducedMotion.matches ? 1 : .7 + .3 * Math.cos(time * 2 * Math.PI);
       const radius = Math.max(7, Math.min(15, scale * .48));
@@ -399,5 +449,5 @@
     dot(g, s.player.x * scale + ox, s.player.y * scale + oy, 3, '#f5ffe4');
   }
 
-  root.SoftwareWorld = { TILE, at, fit, draw, minimap };
+  root.SoftwareWorld = { TILE, at, fit, draw, minimap, showSales, clearSales };
 })(globalThis);

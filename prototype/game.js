@@ -566,7 +566,8 @@
       while (elapsed >= DURATION) {
         elapsed -= DURATION;
         const wasComplete = s.complete;
-        const { launchedPayload } = S.closeCycle(s);
+        const { launchedPayload, newCustomers } = S.closeCycle(s);
+        W.showSales(newCustomers);
         refresh();
         const won = !wasComplete && s.complete;
         if (won || launchedPayload) {
@@ -642,6 +643,7 @@
       case 'reset': advanceClock(); $('reset-dialog').showModal(); return clockState();
       case 'confirm-reset':
         $('reset-dialog').close(); $('help-dialog').close();
+        W.clearSales();
         keys.clear(); facing = 'south'; walkDistance = 0; mining = null; pointer = null; rotation = 0; labels = true; moved = false;
         clearTimeout(toastTimer); $('toast').hidden = true;
         s = S.create(); lastClock = performance.now(); running = true; elapsed = 0; speed = 1; tool = null; picked = null;
@@ -653,7 +655,11 @@
         focusPlayer = false; view.x = b.x + .5; view.y = b.y + .5;
         return chooseSite(b);
       }
-      case 'sales-pitch': return commit(S.Market.pitch(s, arg, n, S.log));
+      case 'sales-pitch': {
+        const result = S.Market.pitch(s, arg, n, S.log);
+        if (result.ok) W.showSales(result.newCustomers);
+        return commit(result);
+      }
       case 'advertise': return commit(S.Market.advertise(s, arg, n));
       case 'recruit': return commit(S.staffExecutive(s, arg, 1));
       case 'release-exec': return commit(S.staffExecutive(s, arg, -1));

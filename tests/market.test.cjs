@@ -48,7 +48,8 @@ test('a paid campaign targets nearby prospects, resolves once across reload, and
   s=S.restore(JSON.parse(JSON.stringify(s)));
   const organic = structuredClone(s);
   organic.market.campaign=null;
-  S.closeCycle(organic); S.closeCycle(s);
+  S.closeCycle(organic);
+  assert.deepEqual(S.closeCycle(s).newCustomers.map(b => b.id), [first.id]);
   assert.equal(s.market.businesses[0].product,'status');
   assert.equal(s.market.businesses[1].product,null);
   assert.equal(s.income-organic.income,2*first.seats);
@@ -56,6 +57,7 @@ test('a paid campaign targets nearby prospects, resolves once across reload, and
   assert.equal(s.market.campaign,null);
   assert.equal(S.Market.advertise(s,first.id,'status').ok,false);
   assert.deepEqual(s.market.lastCampaign.won,[first.name]);
+  assert.deepEqual(S.closeCycle(s).newCustomers, []);
 });
 
 test('executives improve their own stage, incur recurring payroll and obey staffing limits', () => {
@@ -115,7 +117,7 @@ test('an unstaffed campaign waits for actual visits, survives reload, and delega
   assert.equal(S.Market.pitch(s,first.id,'status',S.log).ok,false);
   s.player = {x:first.x+.5,y:first.y+1.5};
   s.market.seed = 1;
-  assert.ok(S.Market.pitch(s,first.id,'status',S.log).ok);
+  assert.deepEqual(S.Market.pitch(s,first.id,'status',S.log).newCustomers.map(b => b.id), [first.id]);
   assert.equal(S.Market.pitch(s,first.id,'status',S.log).ok,false);
   assert.equal(S.Market.pendingLeads(s.market).length,1);
   assert.ok(S.staffExecutive(s,'sales',1).ok);
@@ -123,7 +125,7 @@ test('an unstaffed campaign waits for actual visits, survives reload, and delega
   S.closeCycle(s);
   assert.equal(S.Market.pendingLeads(s.market).length,1);
   assert.ok(S.staffExecutive(s,'sales',1).ok);
-  S.closeCycle(s);
+  assert.deepEqual(S.closeCycle(s).newCustomers.map(b => b.id), ['near']);
   assert.equal(s.market.campaign,null);
   assert.equal(s.market.lastCampaign.leads,2);
   assert.deepEqual(s.market.lastCampaign.won,[first.name,'Near Dispatch']);
@@ -134,7 +136,7 @@ test('founders can pitch without buying ads, and a declined visit cannot be rero
   const shop = s.market.businesses[0], bank = s.bank;
   s.player = {x:shop.x+.5,y:shop.y+1.5};
   s.market.seed = 1000;
-  assert.ok(S.Market.pitch(s,shop.id,'status',S.log).ok);
+  assert.deepEqual(S.Market.pitch(s,shop.id,'status',S.log).newCustomers, []);
   assert.equal(shop.product,null);
   assert.equal(shop.retryAt,s.cycle+3);
   s=S.restore(JSON.parse(JSON.stringify(s)));

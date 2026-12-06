@@ -106,21 +106,25 @@
       shop.name + ' declined. You can pitch again in cycle ' + shop.retryAt + '.';
     log(s, message);
     if (ad && !pendingLeads(m).length) finishCampaign(s, log);
-    return {ok:true, message};
+    return {ok:true, message, newCustomers:won ? [shop] : []};
   }
 
   function advanceAds(s, log) {
     const m = s.market, ad = m.campaign;
-    if (!ad) return;
+    const newCustomers = [];
+    if (!ad) return newCustomers;
     if (ad.leads === null) {
       const audience = m.businesses.filter(b => !b.closedAt && !b.product && ad.targets.includes(b.id));
       ad.leads = audience.filter(b => roll(m) * 100 < odds(m,b,ad.product).response).map(b => b.id);
       log(s, ad.leads.length + ' of ' + ad.targets.length + ' businesses responded.' +
         (ad.leads.length ? (m.sales ? ' Sales will follow up next cycle.' : ' Visit each lead to pitch in person.') : ''));
     } else if (m.sales > 0) {
-      for (const b of pendingLeads(m)) recordPitch(s, b, ad.product, odds(m,b,ad.product).close, ad);
+      for (const b of pendingLeads(m)) {
+        if (recordPitch(s, b, ad.product, odds(m,b,ad.product).close, ad)) newCustomers.push(b);
+      }
     }
     if (!pendingLeads(m).length) finishCampaign(s, log);
+    return newCustomers;
   }
   function seats(m, product) {
     return m.businesses.reduce((sum,b) => sum + (b.product === product && !b.closedAt ? b.seats : 0), 0);
