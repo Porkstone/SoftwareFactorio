@@ -32,6 +32,7 @@ test('prospects spawn on distinct buildable tiles and survive reloads', () => {
 
 test('a paid campaign targets nearby prospects, resolves once across reload, and sells metered seats', () => {
   let s = yard();
+  assert.ok(S.staffExecutive(s, 'sales', 1).ok);
   const first = s.market.businesses[0];
   s.market.businesses.push({...first,id:'far',x:70,y:33});
   const cash = s.bank;
@@ -96,4 +97,51 @@ test('macro shocks close distinct paying businesses and organic subscriptions be
     assert.equal(new Set(shock.closed).size,shock.closed.length);
   }
   assert.ok(observed.size>5);
+});
+
+
+test('an unstaffed campaign waits for actual visits, survives reload, and delegates remaining leads on hire', () => {
+  let s = yard();
+  const first = s.market.businesses[0];
+  s.market.businesses.push({...first, id:'near', name:'Near Dispatch', x:first.x + 2});
+  assert.ok(S.staffExecutive(s,'advertising',1).ok);
+  s.market.seed = 1;
+  assert.ok(S.Market.advertise(s,first.id,'status').ok);
+  S.closeCycle(s);
+  assert.equal(S.Market.pendingLeads(s.market).length,2);
+  S.closeCycle(s);
+  s = S.restore(JSON.parse(JSON.stringify(s)));
+  assert.equal(S.Market.pendingLeads(s.market).length,2);
+  assert.equal(S.Market.pitch(s,first.id,'status',S.log).ok,false);
+  s.player = {x:first.x+.5,y:first.y+1.5};
+  s.market.seed = 1;
+  assert.ok(S.Market.pitch(s,first.id,'status',S.log).ok);
+  assert.equal(S.Market.pitch(s,first.id,'status',S.log).ok,false);
+  assert.equal(S.Market.pendingLeads(s.market).length,1);
+  assert.ok(S.staffExecutive(s,'sales',1).ok);
+  assert.ok(S.staffExecutive(s,'sales',-1).ok);
+  S.closeCycle(s);
+  assert.equal(S.Market.pendingLeads(s.market).length,1);
+  assert.ok(S.staffExecutive(s,'sales',1).ok);
+  S.closeCycle(s);
+  assert.equal(s.market.campaign,null);
+  assert.equal(s.market.lastCampaign.leads,2);
+  assert.deepEqual(s.market.lastCampaign.won,[first.name,'Near Dispatch']);
+});
+
+test('founders can pitch without buying ads, and a declined visit cannot be rerolled on reload', () => {
+  let s = yard();
+  const shop = s.market.businesses[0], bank = s.bank;
+  s.player = {x:shop.x+.5,y:shop.y+1.5};
+  s.market.seed = 1000;
+  assert.ok(S.Market.pitch(s,shop.id,'status',S.log).ok);
+  assert.equal(shop.product,null);
+  assert.equal(shop.retryAt,s.cycle+3);
+  s=S.restore(JSON.parse(JSON.stringify(s)));
+  assert.equal(S.Market.pitch(s,shop.id,'status',S.log).ok,false);
+  assert.equal(s.bank,bank);
+  for(let i=0;i<3;i++) S.closeCycle(s);
+  s.market.seed=1;
+  assert.ok(S.Market.pitch(s,shop.id,'status',S.log).ok);
+  assert.equal(S.Market.seats(s.market,'status'),shop.seats);
 });

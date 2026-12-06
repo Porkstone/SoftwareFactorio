@@ -4,13 +4,13 @@ A single-player software factory game. Build sellable products, decide how to fu
 
 ## Play on Windows
 
-Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.9.2/SoftwareFactorio-Setup-0.9.2-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
+Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.10.0/SoftwareFactorio-Setup-0.10.0-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
 
 The Windows installer is unsigned. Windows may show a publisher prompt.
 
 ## Play on an M1 MacBook Air
 
-On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.9.2/SoftwareFactorio-0.9.2-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
+On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.10.0/SoftwareFactorio-0.10.0-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
 
 This prototype is ad-hoc signed. If macOS asks for approval because Apple has not notarized it, try opening the app once, then choose **System Settings → Privacy & Security → Open Anyway**. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
 
@@ -29,7 +29,9 @@ AI credits cost $30 for a pack of three. Each cycle your team works first. AI sp
 
 ### Advertising and the local economy
 
-Roadside storefronts open across the map. Click a **Prospect**, inspect its preferred product and seat count, then spend $18 to advertise a live product to prospects within ten tiles. Advertising generates leads at the next settlement. Sales follows up one cycle later. Converted businesses buy recurring seats that use the same hosting capacity and pricing as other subscriptions.
+Walk beside a **Prospect**, click its storefront, choose a live product and select **Give sales pitch**. An in-person visit is free. Match the business’s preferred product for better odds. After a rejection, the business will take another pitch three cycles later.
+
+You can also spend $18 to advertise a live product within ten tiles. Ads generate interested leads at the next settlement. Until you hire a sales executive, each lead waits for you to visit and pitch the advertised product. A sales executive follows up outstanding leads at the next billing cycle. Converted businesses buy recurring seats that use the same hosting capacity and pricing as other subscriptions.
 
 Hire up to two executives of each kind at the **Team** desk. Each advertising executive costs $12 per cycle and adds 12 percentage points to the response chance. Each sales executive costs $16 per cycle and adds 15 points to the chance of closing an interested lead. A matching product starts at 72% response, versus 36% for other products. The base close chance is 62%.
 

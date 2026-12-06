@@ -38,8 +38,8 @@
     m.businesses.push({ id: 'shop-' + serial, type: 'business', x, y, name, interest: trade[1],
       seats: 4 + Math.floor(roll(m) * 5), product: null, closedAt: null });
   }
-  function prospects(m, center) {
-    return m.businesses.filter(b => !b.product && !b.closedAt && Math.hypot(b.x - center.x, b.y - center.y) <= radius);
+  function prospects(s, center) {
+    return s.market.businesses.filter(b => !b.product && !b.closedAt && !(b.retryAt > s.cycle) && Math.hypot(b.x - center.x, b.y - center.y) <= radius);
   }
   function odds(m, b, product) {
     return { response: (b.interest === product ? 72 : 36) + roles.advertising.bonus * m.advertising,
@@ -49,26 +49,78 @@
     const m = s.market, shop = m.businesses.find(b => b.id === shopId);
     if (!shop || shop.closedAt || shop.product || s.products[product]?.status !== 'live') return { ok:false, message:'Select a prospect and a live product.' };
     if (m.campaign || s.bank < fee) return { ok:false, message:'Finish the current campaign and keep $' + fee + ' for the next one.' };
-    const targets = prospects(m, shop).map(b => b.id);
+    const targets = prospects(s, shop).map(b => b.id);
+    if (!targets.length) return { ok:false, message:'No eligible prospects in this neighborhood yet.' };
     s.bank -= fee;
     m.prepaid += fee;
     m.campaign = { product, center:shop.id, targets, leads:null, start:s.cycle };
     return { ok:true, message:'Campaign booked for ' + targets.length + ' local businesses.' };
   }
+  function pendingLeads(m) {
+    const ad = m.campaign;
+    if (!ad?.leads) return [];
+    return m.businesses.filter(b => ad.leads.includes(b.id) && !b.closedAt && !b.product && !Object.hasOwn(ad.outcomes || {}, b.id));
+  }
+
+  function finishCampaign(s, log) {
+    const m = s.market, ad = m.campaign;
+    const won = Object.values(ad.outcomes || {}).filter(Boolean);
+    m.lastCampaign = { cycle:s.cycle, product:ad.product, reached:ad.targets.length, leads:ad.leads.length, won };
+    m.campaign = null;
+    log(s, 'Campaign finished: ' + (won.length ? won.join(', ') + ' subscribed.' : 'No new subscriptions.'));
+  }
+
+  function recordPitch(s, shop, product, chance, ad) {
+    const won = roll(s.market) * 100 < chance;
+    if (won) shop.product = product;
+    else shop.retryAt = s.cycle + 3;
+    if (ad) {
+      ad.outcomes ??= {};
+      ad.outcomes[shop.id] = won ? shop.name : null;
+    }
+    return won;
+  }
+
+  function pitchOffer(s, shop, product) {
+    const m = s.market, ad = m.campaign;
+    if (!shop || shop.closedAt || shop.product || s.products[product]?.status !== 'live') return {reason:'Choose an open prospect and a live product.'};
+    if (shop.retryAt > s.cycle) return {reason:'Pitch again in cycle ' + shop.retryAt + '.'};
+    const targeted = ad?.targets.includes(shop.id);
+    if (targeted && !ad.leads) return {reason:'Wait for the advertising response next cycle.'};
+    const interested = pendingLeads(m).some(b => b.id === shop.id);
+    if (interested && product !== ad.product) return {reason:'Pitch the product this business responded to.'};
+    const { response, close } = odds(m, shop, product);
+    // A cold visit uses product fit to establish interest; ad executives only affect advertising.
+    const chance = interested ? close : (response - roles.advertising.bonus * m.advertising) * close / 100;
+    const nearby = Math.hypot(s.player.x - shop.x - .5, s.player.y - shop.y - .5) <= 1.5;
+    return {chance, interested, reason: nearby ? '' : 'Walk beside the storefront with WASD, then click it to pitch.'};
+  }
+
+  function pitch(s, id, product, log) {
+    const m = s.market, shop = m.businesses.find(b => b.id === id);
+    const offer = pitchOffer(s, shop, product);
+    if (offer.reason) return { ok:false, message:offer.reason };
+    const ad = offer.interested ? m.campaign : null;
+    const won = recordPitch(s, shop, product, offer.chance, ad);
+    const message = won ? shop.name + ' accepted your pitch for ' + shop.seats + ' seats.' :
+      shop.name + ' declined. You can pitch again in cycle ' + shop.retryAt + '.';
+    log(s, message);
+    if (ad && !pendingLeads(m).length) finishCampaign(s, log);
+    return {ok:true, message};
+  }
+
   function advanceAds(s, log) {
     const m = s.market, ad = m.campaign;
     if (!ad) return;
-    const candidates = m.businesses.filter(b => !b.closedAt && !b.product && ad.targets.includes(b.id));
     if (ad.leads === null) {
-      ad.leads = candidates.filter(b => roll(m) * 100 < odds(m,b,ad.product).response).map(b => b.id);
-      log(s, ad.leads.length + ' of ' + ad.targets.length + ' businesses responded. Sales follow-up is next cycle.');
-    } else {
-      const won = candidates.filter(b => ad.leads.includes(b.id) && roll(m) * 100 < odds(m,b,ad.product).close);
-      for (const b of won) b.product = ad.product;
-      m.lastCampaign = { cycle:s.cycle, product:ad.product, reached:ad.targets.length, leads:ad.leads.length, won:won.map(b=>b.name) };
-      log(s, 'Campaign finished: ' + (won.length ? won.map(b=>b.name).join(', ') + ' subscribed.' : 'No new subscriptions.'));
-      m.campaign = null;
+      const audience = m.businesses.filter(b => !b.closedAt && !b.product && ad.targets.includes(b.id));
+      ad.leads = audience.filter(b => roll(m) * 100 < odds(m,b,ad.product).response).map(b => b.id);
+      log(s, ad.leads.length + ' of ' + ad.targets.length + ' businesses responded.' +
+        (ad.leads.length ? (m.sales ? ' Sales will follow up next cycle.' : ' Visit each lead to pitch in person.') : ''));
+    } else if (m.sales > 0) {
+      for (const b of pendingLeads(m)) recordPitch(s, b, ad.product, odds(m,b,ad.product).close, ad);
     }
+    if (!pendingLeads(m).length) finishCampaign(s, log);
   }
   function seats(m, product) {
     return m.businesses.reduce((sum,b) => sum + (b.product === product && !b.closedAt ? b.seats : 0), 0);
@@ -103,7 +155,7 @@
     m.nextDownturn = s.cycle + 20 + Math.floor(roll(m) * 13);
     log(s, cause + ': ' + count + ' of ' + before + ' product customers stopped trading.');
   }
-  const api = { create, spawn, roles, fee, radius, prospects, odds, advertise, advanceAds, seats, economy };
+  const api = { create, spawn, roles, fee, radius, prospects, odds, advertise, pitchOffer, pitch, pendingLeads, advanceAds, seats, economy };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SoftwareMarket = api;
 })(globalThis);

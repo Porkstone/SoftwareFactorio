@@ -62,7 +62,7 @@
     (net.grid.unpowered.has(b.id) ? 'Awaiting power station' : net.online.has(b.id) ? 'Connected' : 'Offline');
 
   const siteById = id => s.buildings.find(b => b.id === id) || s.market.businesses.find(b => b.id === id);
-  const shopStatus = b => b.closedAt ? 'Closed business' : b.product ? 'Customer' : 'Prospective customer';
+  const shopStatus = b => b.closedAt ? 'Closed business' : b.product ? 'Customer' : S.Market.pendingLeads(s.market).some(lead => lead.id === b.id) ? 'Sales lead' : 'Prospective customer';
 
   function buildButton(type, label) {
     return button('equip:' + type, (label || 'Select ' + S.TYPES[type].name) + ' · ' + cycles(S.buildCycles(type)), 'primary');
@@ -332,7 +332,7 @@
   function team(st) {
     const executives = Object.entries(S.Market.roles).map(([role, spec]) => card(spec.name,
       paragraph(s.market[role] + '/2 hired · $' + spec.wage + '/cycle each · +' + spec.bonus + ' percentage points to ' +
-        (role === 'advertising' ? 'ad response' : 'sales closing') + ' per executive.') + actions(
+        (role === 'advertising' ? 'ad response' : 'sales closing') + ' per executive.' + (role === 'sales' ? ' Handles outstanding campaign pitches each billing cycle.' : '')) + actions(
         button('recruit:' + role, 'Hire · $' + spec.wage + '/cycle', '', s.market[role] >= 2 || s.bank < st.bills + spec.wage),
         button('release-exec:' + role, 'Release', '', !s.market[role])))).join('');
     return s.stage >= 2 ? card('Team and AI', paragraph(s.staff + ' developers · ' + s.credits + ' AI credits · ' + st.dev + ' base work/cycle') +
@@ -364,7 +364,7 @@
     const campaign = m.campaign;
     let body = campaign ? paragraph(S.PRODUCTS[campaign.product].name + ' campaign · started cycle ' + campaign.start + ' · ' + (campaign.leads === null
       ? 'Advertising to ' + campaign.targets.length + ' businesses this cycle.'
-      : 'Sales following up with ' + campaign.leads.length + ' interested businesses this cycle.')) : '';
+      : (m.sales ? 'Sales will follow up next cycle. ' : 'Walk to the marked leads and pitch in person. ') + S.Market.pendingLeads(m).length + ' pitches remaining.')) : '';
     if (result) body += paragraph('Last campaign · ' + result.reached + ' reached, ' + result.leads + ' interested, ' + result.won.length + ' converted.' +
       (result.won.length ? ' New customers: ' + result.won.join(', ') + '.' : ''));
     if (shock) body += paragraph(shock.cause + ' · cycle ' + shock.cycle + '. ' + shock.count + ' of ' + shock.before + ' customers stopped trading (' + Math.round(100 * shock.count / shock.before) + '%).' +
@@ -374,7 +374,7 @@
 
   function marketDesk() {
     const shops = s.market.businesses;
-    return card('Local businesses', paragraph('Click a prospect on the map to advertise a live product in its neighborhood.') + marketNews() +
+    return card('Local businesses', paragraph('Walk beside a prospect and click it to pitch a live product. Advertising can generate interested leads nearby.') + marketNews() +
       actions(...shops.filter(b => !b.closedAt).map(b => button('visit:' + b.id, b.name + ' · ' + shopStatus(b)))));
   }
 
@@ -382,15 +382,18 @@
     if (b.closedAt) return paragraph('Stopped trading in cycle ' + b.closedAt + '. Its subscription has ended.');
     if (b.product) return card('Business subscription', paragraph(b.seats + ' seats on ' + S.PRODUCTS[b.product].name + '. Each seat uses hosting capacity and earns the current product price when served.'));
     const m = s.market;
-    const audience = S.Market.prospects(m, b);
+    const audience = S.Market.prospects(s, b);
     let body = paragraph(b.name + ' needs ' + S.PRODUCTS[b.interest].name + ' and could subscribe for ' + b.seats + ' seats.') +
-      paragraph('Local campaign · $' + S.Market.fee + ' to reach ' + audience.length + ' prospects within ' + S.Market.radius + ' tiles. Ads run this cycle. Sales follows up next cycle.');
+      paragraph('Local campaign · $' + S.Market.fee + ' to reach ' + audience.length + ' prospects within ' + S.Market.radius + ' tiles. Ads run this cycle. ' + (m.sales ? 'Sales follows up next cycle.' : 'Visit interested businesses to close each sale.'));
     const live = Object.keys(s.products).filter(id => s.products[id].status === 'live');
     for (const id of live) {
       const chance = S.Market.odds(m, b, id);
-      body += card(S.PRODUCTS[id].name, paragraph('At this business: ' + chance.response + '% response × ' + chance.close +
+      const offer = S.Market.pitchOffer(s, b, id);
+      const pitchLabel = 'Give sales pitch' + (offer.chance == null ? '' : ' · ' + Math.round(offer.chance) + '%');
+      body += card(S.PRODUCTS[id].name, button('sales-pitch:' + b.id + ':' + id, pitchLabel, 'primary', !!offer.reason) +
+        (offer.reason ? paragraph(offer.reason) : '') + paragraph('Advertising: ' + chance.response + '% response × ' + chance.close +
         '% close = ' + Math.round(chance.response * chance.close / 100) + '% conversion.') +
-        button('advertise:' + b.id + ':' + id, 'Advertise · $' + S.Market.fee, '', !!m.campaign || s.bank < S.Market.fee));
+        button('advertise:' + b.id + ':' + id, 'Advertise · $' + S.Market.fee, '', !!m.campaign || !audience.length || s.bank < S.Market.fee));
     }
     return body + (!live.length ? paragraph('Deploy your first product to advertise here.') : '') + marketNews();
   }
@@ -441,8 +444,11 @@
     if (host) return { b: host, label: 'Deploy ' + S.PRODUCTS[ready[0]].name, section: 'Deploy', action: 'deploy:' + ready[0] };
     if (!s.firstSale && !s.job) return { b: office, label: 'Accept $120 commission', section: 'Work', action: 'commission' };
     if (s.firstSale && !s.products.status && !s.job) return { b: office, label: 'Build Status Board', section: 'Work', action: 'project:status' };
+    const lead = !s.market.sales && S.Market.pendingLeads(s.market)[0];
+    if (lead) return { b: lead, label: 'Visit to give sales pitch' };
     if (s.stage >= 2 && !s.market.lastCampaign && !s.market.campaign && s.market.businesses.length) {
-      return { b: s.market.businesses[0], label: 'Advertise a product' };
+      const prospect = s.market.businesses.find(b => !b.product && !b.closedAt && !(b.retryAt > s.cycle));
+      if (prospect) return { b: prospect, label: s.market.sales ? 'Advertise a product' : 'Visit to pitch a product' };
     }
     if (s.job) return { b: office, label: 'Work remaining · ' + s.job.left, section: 'Work' };
     return null;
@@ -646,6 +652,7 @@
         focusPlayer = false; view.x = b.x + .5; view.y = b.y + .5;
         return chooseSite(b);
       }
+      case 'sales-pitch': return commit(S.Market.pitch(s, arg, n, S.log));
       case 'advertise': return commit(S.Market.advertise(s, arg, n));
       case 'recruit': return commit(S.staffExecutive(s, arg, 1));
       case 'release-exec': return commit(S.staffExecutive(s, arg, -1));

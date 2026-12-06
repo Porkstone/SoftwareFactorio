@@ -361,7 +361,7 @@
         let label = b.closedAt ? 'CLOSED' : b.product ? 'CUSTOMER' : 'PROSPECT';
         if (!b.closedAt && !b.product && ad?.targets.includes(b.id)) {
           if (!ad.leads) label = 'AD RUNNING';
-          else if (ad.leads.includes(b.id)) label = 'SALES LEAD';
+          else if (ad.leads.includes(b.id) && !Object.hasOwn(ad.outcomes || {}, b.id)) label = 'SALES LEAD';
         }
         const x = (b.x + .5) * scale + ox, y = b.y * scale + oy - 3;
         const width = g.measureText(label).width + 8;
