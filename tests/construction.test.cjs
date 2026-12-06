@@ -41,6 +41,9 @@ test('software and multiple sites progress in parallel; dismantled sites stay ca
   assert.ok(s.firstSale);
   assert.equal(s.buildings[1].buildLeft, 2);
   assert.equal(s.buildings[2].buildLeft, 3);
+  assert.equal(S.rotate(s, 1, 1).ok, false);
+  assert.equal(S.remove(s, 1).ok, false);
+  s.player = { x: 42.5, y: 30.5 };
   assert.ok(S.rotate(s, 1, 1).ok);
   assert.equal(s.buildings[1].buildLeft, 2);
   assert.ok(S.remove(s, 1).ok);

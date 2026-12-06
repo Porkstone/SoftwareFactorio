@@ -1,5 +1,6 @@
 (function (root) {
   'use strict';
+  const proximity = typeof module !== 'undefined' ? require('./proximity.js') : root.BuildingProximity;
   const fee = 18, radius = 10;
   const roles = {
     advertising: { name: 'Advertising executive', wage: 12, bonus: 12 },
@@ -48,6 +49,7 @@
   function advertise(s, shopId, product) {
     const m = s.market, shop = m.businesses.find(b => b.id === shopId);
     if (!shop || shop.closedAt || shop.product || s.products[product]?.status !== 'live') return { ok:false, message:'Select a prospect and a live product.' };
+    if (!proximity.withinReach(s.player, shop)) return { ok:false, message:'Walk closer to this storefront to advertise.' };
     if (m.campaign || s.bank < fee) return { ok:false, message:'Finish the current campaign and keep $' + fee + ' for the next one.' };
     const targets = prospects(s, shop).map(b => b.id);
     if (!targets.length) return { ok:false, message:'No eligible prospects in this neighborhood yet.' };
@@ -92,7 +94,7 @@
     const { response, close } = odds(m, shop, product);
     // A cold visit uses product fit to establish interest; ad executives only affect advertising.
     const chance = interested ? close : (response - roles.advertising.bonus * m.advertising) * close / 100;
-    const nearby = Math.hypot(s.player.x - shop.x - .5, s.player.y - shop.y - .5) <= 1.5;
+    const nearby = proximity.withinReach(s.player, shop);
     return {chance, interested, reason: nearby ? '' : 'Walk beside the storefront with WASD, then click it to pitch.'};
   }
 

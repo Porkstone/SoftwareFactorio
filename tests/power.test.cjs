@@ -34,6 +34,7 @@ test('grid warning and a persistent power gate for each expansion site', () => {
   const nuclear = place(s, 'nuclear', 37, 31);
   finish(s, nuclear);
   assert.equal(S.stats(s).dc, 960);
+  s.player = { x: gas.x - .5, y: gas.y + .5 };
   assert.ok(S.remove(s, gas.id).ok);
   const restored = S.restore(JSON.parse(JSON.stringify(s)));
   assert.deepEqual([...S.network(restored).grid.unpowered], [third.id]);
@@ -55,6 +56,7 @@ test('all four stations supply equal power; their reputation impacts demand only
     assert.equal(S.stats(s).reputation, 100 - penalty);
     assert.equal(S.demand(s, 'status'), expectedDemand);
     assert.ok(S.network(s).online.has(second.id));
+    s.player = { x: relay.x + .5, y: relay.y + 1.5 };
     assert.ok(S.remove(s, relay.id).ok);
     assert.equal(S.stats(s).reputation, 100);
     assert.ok(S.network(s).grid.unpowered.has(second.id));

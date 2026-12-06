@@ -38,6 +38,8 @@ test('a paid campaign targets nearby prospects, resolves once across reload, and
   const cash = s.bank;
   assert.equal(S.Market.advertise(s,first.id,'backup').ok,false);
   s.market.seed = 1;
+  assert.equal(S.Market.advertise(s,first.id,'status').ok, false);
+  s.player = {x:first.x+.5,y:first.y+1.5};
   assert.ok(S.Market.advertise(s,first.id,'status').ok);
   assert.equal(S.Market.advertise(s,first.id,'status').ok,false);
   assert.equal(s.bank,cash-S.Market.fee);
@@ -108,12 +110,15 @@ test('an unstaffed campaign waits for actual visits, survives reload, and delega
   s.market.businesses.push({...first, id:'near', name:'Near Dispatch', x:first.x + 2});
   assert.ok(S.staffExecutive(s,'advertising',1).ok);
   s.market.seed = 1;
+  assert.equal(S.Market.advertise(s,first.id,'status').ok, false);
+  s.player = {x:first.x+.5,y:first.y+1.5};
   assert.ok(S.Market.advertise(s,first.id,'status').ok);
   S.closeCycle(s);
   assert.equal(S.Market.pendingLeads(s.market).length,2);
   S.closeCycle(s);
   s = S.restore(JSON.parse(JSON.stringify(s)));
   assert.equal(S.Market.pendingLeads(s.market).length,2);
+  s.player = {x:first.x+4,y:first.y+1.5};
   assert.equal(S.Market.pitch(s,first.id,'status',S.log).ok,false);
   s.player = {x:first.x+.5,y:first.y+1.5};
   s.market.seed = 1;

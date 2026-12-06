@@ -4,13 +4,13 @@ A single-player software factory game. Build sellable products, decide how to fu
 
 ## Play on Windows
 
-Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.12.1/SoftwareFactorio-Setup-0.12.1-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
+Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.13.0/SoftwareFactorio-Setup-0.13.0-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
 
 The Windows installer is unsigned. Windows may show a publisher prompt.
 
 ## Play on an M1 MacBook Air
 
-On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.12.1/SoftwareFactorio-0.12.1-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
+On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.13.0/SoftwareFactorio-0.13.0-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
 
 This prototype is ad-hoc signed. If macOS asks for approval because Apple has not notarized it, try opening the app once, then choose **System Settings → Privacy & Security → Open Anyway**. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
 
@@ -21,9 +21,9 @@ On the built-in trackpad, scroll with two fingers to zoom and click to place equ
 1. Name your company to start the clock. You can type a name or edit one of the suggestions. Select **Accept $120 commission** above the starter office. The first bill delivers your commission.
 2. Press **3** and left-click a clear tile near the office to place your first VPS terminal. Construction takes two billing cycles. A green socket marks a completed connection. Press **Q** to clear the equipment from your cursor.
 3. Click the office to build **Status Board**. When it finishes, choose **Select host for v1** and click your connected VPS to deploy. Customers pay each billing cycle while you build.
-4. Click a host to manage deployments, pricing or contracts. Click the office for staffing, AI credits, investment and acquisitions. Test labs manage release automation, and data centers manage power, regional fleets and orbital missions. Click empty ground or press Esc to close the facility controls.
+4. Walk within **1.5 tiles of the building you want to use**, measured from its nearest edge. Click a host to manage deployments, pricing or contracts. Click the office for staffing, AI credits, investment and acquisitions. Test labs manage release automation, and data centers manage power, regional fleets and orbital missions. Click empty ground or press Esc to close the facility controls.
 
-A cycle takes 28 seconds at 1×. Switch to 2× or 4× or pause using the controls above the map. Time advances while the game is open. The field manual pauses it, and closing the game saves the remaining time. When an incident appears, walk your avatar within 1.5 tiles of any side of the starter office. Open **Office → Incident** to pay for mitigation or choose **Ride it out**. You can inspect the alert remotely. If you miss the next settlement, the disruption takes effect automatically.
+A cycle takes 28 seconds at 1×. Switch to 2× or 4× or pause using the controls above the map. Time advances while the game is open. The field manual pauses it, and closing the game saves the remaining time. When an incident appears, walk your avatar within 1.5 tiles of any side of the starter office. Open **Office → Incident** to pay for mitigation or choose **Ride it out**. The yard alert identifies the incident while you are away. If you miss the next settlement, the disruption takes effect automatically.
 
 The background music begins on your first click or keypress. Open **Help → Sound** to adjust **Music** and **Sound effects** separately. Set either slider to zero to mute it. Your settings carry over when you reopen the game or start a new company.
 

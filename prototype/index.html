@@ -7,6 +7,7 @@
   <title>Software Factorio</title>
   <link rel="stylesheet" href="game.css">
   <script defer src="campaign.js"></script>
+  <script defer src="proximity.js"></script>
   <script defer src="market.js"></script>
   <script defer src="simulation.js"></script>
   <script defer src="visits.js"></script>
@@ -50,7 +51,7 @@
           <button data-action="help" title="Controls and save menu (Esc)"><span aria-hidden="true">?</span> Help</button>
         </nav>
         <div class="map-tools" id="map-tools" hidden>
-          <span>Drag to pan · Wheel to zoom · Click to inspect</span>
+          <span>Drag to pan · Wheel to zoom · Click to locate</span>
           <button data-action="home">Back to player</button>
         </div>
         <div id="toast" class="toast" role="status" hidden></div>
@@ -98,7 +99,7 @@
       <label for="music-volume">Music</label><input type="range" id="music-volume" min="0" max="100" step="5"><output id="music-level" for="music-volume"></output>
       <label for="effects-volume">Sound effects</label><input type="range" id="effects-volume" min="0" max="100" step="5"><output id="effects-level" for="effects-volume"></output>
     </fieldset>
-    <p>Earn a commission, build a connected VPS terminal, then ship software. The billing clock runs while you play. Use 1×, 2× or 4× speed or pause it. This manual pauses the clock. Click the office or a dev studio to start software. Click a connected VPS, rack or data center to deploy. Test labs manage automation, and the office handles staffing and finance. When an incident appears, walk your avatar back to the office and open Incident before the next bill.</p>
+    <p>Earn a commission, build a connected VPS terminal, then ship software. The billing clock runs while you play. Use 1×, 2× or 4× speed or pause it. This manual pauses the clock. Walk within 1.5 tiles of the building you want to use, then click it. Click the office or a dev studio to start software. Click a connected VPS, rack or data center to deploy. Test labs manage automation, and the office handles staffing and finance. When an incident appears, walk your avatar back to the office and open Incident before the next bill.</p>
     <dl class="bindings">
       <div><dt><kbd>W A S D</kbd></dt><dd>Walk or pan the map</dd></div>
       <div><dt><kbd>Wheel</kbd></dt><dd>Zoom the main view or map</dd></div>

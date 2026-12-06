@@ -172,7 +172,7 @@
     return '<section class="card alert"><span class="tag">OPEN INCIDENT · THIS CYCLE</span><h3>' + escape(e.title) +
       '</h3>' + paragraph(e.detail + ' ' + e.impact + ' Respond before the next settlement or absorb the disruption.') + (s.incident.resolution ?
         paragraph(s.incident.resolution === 'mitigated' ? 'Mitigation approved.' : 'Proceeding without extra spending.') :
-        (incidentInReach ? '' : paragraph('Walk within ' + S.officeResponseRange + ' tiles of any side of the office to respond.')) +
+        (incidentInReach ? '' : paragraph('Walk within ' + S.interactionRange + ' tiles of any side of the office to respond.')) +
         actions(button('mitigate', e.fix + ' · ' + dollars(e.cost), '', !incidentInReach), button('absorb', 'Ride it out', '', !incidentInReach))) + '</section>';
   }
 
@@ -423,13 +423,26 @@
     }
   }
 
+  function requireNearby(b) {
+    if (S.nearBuilding(s, b)) return true;
+    toast('Walk within ' + S.interactionRange + ' tiles of ' + (b.name || S.TYPES[b.type].name) + ' to interact.', false);
+    return false;
+  }
+
   function chooseSite(b, section = '') {
+    if (b && !requireNearby(b)) {
+      picked = null;
+      palette = false;
+      refresh();
+      return false;
+    }
     picked = b?.id ?? null;
     siteSection = section;
     palette = false; releaseInHand = null;
     $('reports').hidden = true;
     $('site-body').scrollTop = 0;
     refresh();
+    return true;
   }
 
   function openPalette(showRequirements = false) {
@@ -445,7 +458,8 @@
     const office = s.buildings[0];
     if (s.incident && !s.incident.resolution) return { b: office, label: incidentInReach ? 'Respond to incident' : 'Walk to office to respond', section: 'Incident' };
     const ready = Object.entries(s.products).find(([,p]) => p.status === 'ready' || p.updateReady);
-    const host = ready && s.buildings.find(b => S.isDeploymentHost(b, net.online));
+    const hosts = ready ? s.buildings.filter(b => S.isDeploymentHost(b, net.online)) : [];
+    const host = hosts.find(b => S.nearBuilding(s, b)) || hosts[0];
     if (host) return { b: host, label: 'Deploy ' + S.PRODUCTS[ready[0]].name, section: 'Deploy', action: 'deploy:' + ready[0] };
     if (!s.firstSale && !s.job) return { b: office, label: 'Accept $120 commission', section: 'Work', action: 'commission' };
     if (s.firstSale && !s.products.status && !s.job) return { b: office, label: 'Build Status Board', section: 'Work', action: 'project:status' };
@@ -469,7 +483,6 @@
     $('reports-button').setAttribute('aria-expanded', String(!$('reports').hidden));
     $('yard-goal').innerHTML = '<strong>' + escape(S.STAGES[s.stage - 1].name) + '</strong>' + escape(yardHint());
     fieldTask = nextFieldTask();
-    if (fieldTask) $('field-task').textContent = fieldTask.label;
     if (!bench.hidden) {
       const options = b && !b.buildLeft && net.online.has(b.id) ? sections(b) : [];
       if (!options.includes(siteSection)) siteSection = options[0] || '';
@@ -492,6 +505,8 @@
     badge.hidden = !fieldTask || !!map || !!tool || !!releaseInHand || palette || picked !== null || !$('reports').hidden;
     if (!badge.hidden) {
       const b = fieldTask.b, size = S.dimensions(b.type, b.rotation);
+      const label = S.nearBuilding(s, b) ? fieldTask.label : 'Walk to ' + (b.name || S.TYPES[b.type].name);
+      if (badge.textContent !== label) badge.textContent = label;
       badge.style.left = px(b.x + size.w / 2) + 'px'; badge.style.top = (py(b.y) - 18) + 'px';
     }
     const b = picked === null ? null : siteById(picked);
@@ -533,7 +548,7 @@
         '" title="' + escape(spec.key + ' ' + spec.name + (locked ? (type === 'rack' ? ' · Show unlock requirements' : ' · locked') : ' · ' + dollars(spec.price))) +
         '"><kbd>' + spec.key + '</kbd><span class="symbol" aria-hidden="true">' + SYMBOLS[type] + '</span></button>';
     }).join('');
-    $('selection-hint').textContent = releaseInHand ? S.PRODUCTS[releaseInHand].name + ' · Click a connected host to deploy · Q clear' : tool ? S.TYPES[tool].name + ' · ' + dollars(S.TYPES[tool].price) + (S.STATIONS.includes(tool) ? ' · ' + (S.TYPES[tool].reputationCost ? '−' + S.TYPES[tool].reputationCost + ' reputation' : 'Reputation neutral') : '') + ' · ' + cycles(S.buildCycles(tool)) + ' · Left click place · Q clear' : 'Click a facility to work · E to build';
+    $('selection-hint').textContent = releaseInHand ? S.PRODUCTS[releaseInHand].name + ' · Click a connected host to deploy · Q clear' : tool ? S.TYPES[tool].name + ' · ' + dollars(S.TYPES[tool].price) + (S.STATIONS.includes(tool) ? ' · ' + (S.TYPES[tool].reputationCost ? '−' + S.TYPES[tool].reputationCost + ' reputation' : 'Reputation neutral') : '') + ' · ' + cycles(S.buildCycles(tool)) + ' · Left click place · Q clear' : 'Walk up to a facility and click to work · E to build';
     const pos = panel.scrollTop;
     refreshField(st);
     panel.innerHTML = opened === 'business' ? accounts() : operations(st);
@@ -641,8 +656,7 @@
       case 'field-task': {
         if (!fieldTask) return;
         const { b, section, action } = fieldTask;
-        chooseSite(b, section);
-        if (action) handle(action);
+        if (chooseSite(b, section) && action) handle(action);
         return;
       }
       case 'tab': return tab(arg);
@@ -711,6 +725,10 @@
   document.addEventListener('click', event => {
     const node = event.target.closest('[data-action]');
     if (!node || node.disabled) return;
+    if (picked !== null && node.closest('#workbench') && node.dataset.action !== 'close-site') {
+      const site = siteById(picked);
+      if (!site || !requireNearby(site)) return chooseSite(null);
+    }
     handle(node.dataset.action);
   });
 
@@ -751,11 +769,10 @@
     if (event.button === 0 && releaseInHand) {
       if (!S.isDeploymentHost(b, net.online)) return toast('Choose a completed, connected VPS, rack or powered data center.', false);
       const id = releaseInHand;
-      chooseSite(b, 'Deploy');
-      handle('deploy:' + id);
+      if (chooseSite(b, 'Deploy')) handle('deploy:' + id);
     } else if (event.button === 0 && tool) commit(S.build(s, tool, x, y, rotation), 'build');
     else if (event.button === 0) chooseSite(b);
-    else if (event.button === 2 && b && S.BUILD.includes(b.type)) mining = { id: b.id, end: performance.now() + 400 };
+    else if (event.button === 2 && b && S.BUILD.includes(b.type) && requireNearby(b)) mining = { id: b.id, end: performance.now() + 400 };
   });
   window.addEventListener('pointerup', event => {
     mining = null;
@@ -820,7 +837,7 @@
       const b = cell && S.objectAt(s, cell.x, cell.y);
       if (event.code === 'KeyQ') {
         if (tool || releaseInHand) { tool = null; releaseInHand = null; refresh(); }
-        else if (b && S.BUILD.includes(b.type)) { equip(b.type, true); rotation = b.rotation; }
+        else if (b && S.BUILD.includes(b.type) && requireNearby(b)) { equip(b.type, true); rotation = b.rotation; }
       } else {
         const direction = event.shiftKey ? -1 : 1;
         if (tool) rotation = (rotation + direction + 4) % 4;
@@ -868,6 +885,7 @@
     lastTime = now;
     visits.update(running && !document.querySelector('dialog[open]') ? dt * speed : 0);
     const distance = walk(dt);
+    if (distance && picked !== null && !S.nearBuilding(s, siteById(picked))) chooseSite(null);
     if (distance && s.incident && !s.incident.resolution && incidentInReach !== S.nearOffice(s)) refreshField(S.stats(s));
     walkDistance = distance ? walkDistance + distance : 0;
     if (mining && now >= mining.end) {
@@ -882,15 +900,15 @@
       const b = S.objectAt(s, cell.x, cell.y);
       if (releaseInHand) {
         const canDeploy = S.isDeploymentHost(b, net.online);
-        validity = { ok: !!canDeploy };
-        hover = canDeploy ? 'Deploy ' + S.PRODUCTS[releaseInHand].name + ' via ' + S.TYPES[b.type].name : 'Choose a connected host';
+        validity = { ok: canDeploy && S.nearBuilding(s, b) };
+        hover = canDeploy && !validity.ok ? 'Walk closer to this host to deploy' : canDeploy ? 'Deploy ' + S.PRODUCTS[releaseInHand].name + ' via ' + S.TYPES[b.type].name : 'Choose a connected host';
       } else if (tool) {
         validity = S.placement(s, tool, cell.x, cell.y, rotation);
         hover = (tool === 'datacenter' && s.stage >= 6 ? S.Campaign.regionOf(cell.x) + ' region · ' : '') + validity.message;
       } else if (b?.type === 'business') {
-        hover = b.name + ' · ' + shopStatus(b) + ' · Click to inspect';
+        hover = b.name + ' · ' + shopStatus(b) + (S.nearBuilding(s, b) ? ' · Click to inspect' : ' · Walk closer to inspect');
       } else if (b) {
-        hover = mining?.id === b.id ? 'Dismantling…' : S.TYPES[b.type].name + ' · ' + facilityStatus(b) + ' · Click to manage';
+        hover = mining?.id === b.id ? 'Dismantling…' : S.TYPES[b.type].name + ' · ' + facilityStatus(b) + (S.nearBuilding(s, b) ? ' · Click to manage' : ' · Walk closer to manage');
       }
     }
     if (pointer && !tool && !releaseInHand) {

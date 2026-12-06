@@ -368,7 +368,7 @@
       g.scale(1 / TILE, 1 / TILE);
       for (const b of s.buildings) {
         facility(g, b, net.online.has(b.id), time);
-        if (options.deploying && S.isDeploymentHost(b, net.online)) {
+        if (options.deploying && S.isDeploymentHost(b, net.online) && S.nearBuilding(s, b)) {
           const size = S.dimensions(b.type, b.rotation);
           g.strokeStyle = '#c9ff99'; g.lineWidth = 2.5;
           g.strokeRect(b.x * TILE + 1, b.y * TILE + 1, size.w * TILE - 2, size.h * TILE - 2);

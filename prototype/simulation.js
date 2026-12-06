@@ -1,5 +1,6 @@
 (function (root) {
   "use strict";
+  const proximity = typeof module !== 'undefined' ? require('./proximity.js') : root.BuildingProximity;
 
   const Campaign = typeof module !== 'undefined' && module.exports ? require('./campaign.js') : root.SoftwareCampaign;
   const Market = typeof module !== 'undefined' && module.exports ? require('./market.js') : root.SoftwareMarket;
@@ -249,8 +250,7 @@
   function remove(s, id) {
     const b = s.buildings.find(item => item.id === id);
     if (!b || b.type === 'office') return fail('The starter office stays on site.');
-    const { w, h } = dimensions(b.type, b.rotation);
-    if (Math.hypot(b.x + w / 2 - s.player.x, b.y + h / 2 - s.player.y) > REACH) return fail('Walk closer to dismantle this building.');
+    if (!nearBuilding(s, b)) return fail('Walk closer to dismantle this building.');
     const refund = Math.floor(TYPES[b.type].price * (b.type === 'vps' ? 0.25 : 0.5));
     s.buildings = s.buildings.filter(item => item.id !== id);
     s.bank += refund;
@@ -261,7 +261,7 @@
   function rotate(s, id, direction) {
     const b = s.buildings.find(item => item.id === id);
     if (!b || b.type === 'office') return fail('Select equipment to rotate.');
-    if (Math.hypot(b.x + 0.5 - s.player.x, b.y + 0.5 - s.player.y) > REACH) return fail('Walk closer to rotate this equipment.');
+    if (!nearBuilding(s, b)) return fail('Walk closer to rotate this equipment.');
     const rotation = ((b.rotation + direction) % 4 + 4) % 4;
     const { w, h } = dimensions(b.type, rotation);
     if (overlapsPlayer(s, b.x, b.y, w, h)) return fail('Move off the building footprint.');
@@ -356,6 +356,7 @@
     const capacity = stats(s);
     const host = s.buildings.find(b => b.id === hostId);
     if (hostId !== undefined && !isDeploymentHost(host, capacity.online)) return fail('Choose a completed, connected VPS, rack or powered data center.');
+    if (host && !nearBuilding(s, host)) return fail('Walk closer to this host to deploy.');
     if (capacity.cpu < PRODUCTS[id].cpu) return fail('Connect a VPS or owned server before deployment.');
     const first = p.status === 'ready';
     if (first) { p.status = 'live'; p.launchedAt = s.cycle; }
@@ -456,16 +457,16 @@
     return ok('Investment deposited in the Bank.');
   }
 
-  const officeResponseRange = 1.5;
-  function nearOffice(s) {
-    const office = s.buildings[0], { w, h } = dimensions(office.type, office.rotation);
-    const { x, y } = s.player;
-    return Math.hypot(x - clamp(x, office.x, office.x + w), y - clamp(y, office.y, office.y + h)) <= officeResponseRange;
+  function nearBuilding(s, building) {
+    const { w, h } = dimensions(building.type, building.rotation);
+    return proximity.withinReach(s.player, building, w, h);
   }
+
+  function nearOffice(s) { return nearBuilding(s, s.buildings[0]); }
 
   function resolve(s, mitigate) {
     if (!s.incident || s.incident.resolution) return fail('There is no open incident.');
-    if (!nearOffice(s)) return fail('Walk within ' + officeResponseRange + ' tiles of the office to respond.');
+    if (!nearOffice(s)) return fail('Walk within ' + proximity.range + ' tiles of the office to respond.');
     const spec = EVENTS[s.incident.id];
     if (mitigate && s.bank < spec.cost) return fail('The Bank cannot cover this response.');
     if (mitigate) s.bank -= spec.cost;
@@ -669,7 +670,7 @@
   const api = { Market, staffExecutive, Campaign, campaignOrder, WIDTH, HEIGHT, REACH, LINK, TYPES, BUILD, STATIONS, PRODUCTS, CONTRACTS, STAGES, EVENTS,
     WAGE, CREDIT_COST, SAVE, clamp, terrain, dimensions, objectAt, network, create, stats, demand, placement,
     build, buildCycles, remove, rotate, commission, startProduct, deploy, isDeploymentHost, price, sign, hire, buyCredits, makePitch, takePitch,
-    nearOffice, officeResponseRange, resolve, closeCycle, log, restore, startUpdate, setPolicy, supported, releaseAccess, valuation, jobWork, AI_WORK_LIMIT,
+    nearOffice, nearBuilding, interactionRange: proximity.range, officeResponseRange: proximity.range, resolve, closeCycle, log, restore, startUpdate, setPolicy, supported, releaseAccess, valuation, jobWork, AI_WORK_LIMIT,
     AUTO_SHIP, AUTO_BUILD, RELEASE_INTERVAL, SUPPORT_WINDOW };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SoftwareFactorio = api;
