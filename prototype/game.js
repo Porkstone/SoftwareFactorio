@@ -10,6 +10,7 @@
   let s = load() || S.create(), net = S.network(s);
   let view = { x: s.player.x, y: s.player.y, zoom: 36 };
   let map = null, opened = 'ops', tool = null, picked = null, rotation = 0, labels = true;
+  let incidentInReach = false;
   let siteSection = '', palette = false, fieldTask = null, releaseInHand = null;
   let running = s.clock?.running ?? true, speed = s.clock?.speed ?? 1, elapsed = s.clock?.elapsed ?? 0;
   let lastTime = performance.now(), lastClock = lastTime, nextMini = 0;
@@ -138,7 +139,7 @@
   }
 
   function yardHint() {
-    if (s.incident && !s.incident.resolution) return S.EVENTS[s.incident.id].title + ' · respond at the office or a network relay.';
+    if (s.incident && !s.incident.resolution) return S.EVENTS[s.incident.id].title + (incidentInReach ? ' · open Incident at the office before the next bill.' : ' · walk back to the office before the next bill.');
     if (s.stage === 1) {
       if (!s.firstSale) return s.job ? 'Commission underway. Delivery pays $120.' : 'Click the starter office to accept your first commission.';
       if (!s.buildings.some(b => b.type === 'vps')) return 'Press 3 and place a VPS near the office. Press Q to clear your cursor.';
@@ -171,7 +172,8 @@
     return '<section class="card alert"><span class="tag">OPEN INCIDENT · THIS CYCLE</span><h3>' + escape(e.title) +
       '</h3>' + paragraph(e.detail + ' ' + e.impact + ' Respond before the next settlement or absorb the disruption.') + (s.incident.resolution ?
         paragraph(s.incident.resolution === 'mitigated' ? 'Mitigation approved.' : 'Proceeding without extra spending.') :
-        actions(button('mitigate', e.fix + ' · ' + dollars(e.cost)), button('absorb', 'Ride it out'))) + '</section>';
+        (incidentInReach ? '' : paragraph('Walk within ' + S.officeResponseRange + ' tiles of any side of the office to respond.')) +
+        actions(button('mitigate', e.fix + ' · ' + dollars(e.cost), '', !incidentInReach), button('absorb', 'Ride it out', '', !incidentInReach))) + '</section>';
   }
 
   function operations(st) {
@@ -441,7 +443,7 @@
 
   function nextFieldTask() {
     const office = s.buildings[0];
-    if (s.incident && !s.incident.resolution) return { b: office, label: 'Respond to incident', section: 'Incident' };
+    if (s.incident && !s.incident.resolution) return { b: office, label: incidentInReach ? 'Respond to incident' : 'Walk to office to respond', section: 'Incident' };
     const ready = Object.entries(s.products).find(([,p]) => p.status === 'ready' || p.updateReady);
     const host = ready && s.buildings.find(b => S.isDeploymentHost(b, net.online));
     if (host) return { b: host, label: 'Deploy ' + S.PRODUCTS[ready[0]].name, section: 'Deploy', action: 'deploy:' + ready[0] };
@@ -458,6 +460,7 @@
   }
 
   function refreshField(st) {
+    incidentInReach = !!s.incident && S.nearOffice(s);
     const b = siteById(picked);
     if (!b) picked = null;
     const bench = $('workbench');
@@ -595,7 +598,7 @@
         } else if (s.market.lastCampaign?.cycle === s.cycle - 1) {
           const won = s.market.lastCampaign.won.length;
           toast('Campaign complete · ' + won + (won === 1 ? ' new business customer.' : ' new business customers.'));
-        } else if (s.incident) toast(S.EVENTS[s.incident.id].title + ' · respond at the office or a relay.', false);
+        } else if (s.incident) toast(S.EVENTS[s.incident.id].title + ' · respond near the office before the next bill.', false);
       }
     }
     clockState();
@@ -865,6 +868,7 @@
     lastTime = now;
     visits.update(running && !document.querySelector('dialog[open]') ? dt * speed : 0);
     const distance = walk(dt);
+    if (distance && s.incident && !s.incident.resolution && incidentInReach !== S.nearOffice(s)) refreshField(S.stats(s));
     walkDistance = distance ? walkDistance + distance : 0;
     if (mining && now >= mining.end) {
       const cell = cursor(), id = mining.id;

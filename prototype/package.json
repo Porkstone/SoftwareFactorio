@@ -1,7 +1,7 @@
 {
   "name": "software-factorio",
   "productName": "Software Factorio",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "private": true,
   "description": "A single-player software factory game from the first VPS to solar-powered orbital data centers",
   "main": "main.cjs"

@@ -456,8 +456,16 @@
     return ok('Investment deposited in the Bank.');
   }
 
+  const officeResponseRange = 1.5;
+  function nearOffice(s) {
+    const office = s.buildings[0], { w, h } = dimensions(office.type, office.rotation);
+    const { x, y } = s.player;
+    return Math.hypot(x - clamp(x, office.x, office.x + w), y - clamp(y, office.y, office.y + h)) <= officeResponseRange;
+  }
+
   function resolve(s, mitigate) {
     if (!s.incident || s.incident.resolution) return fail('There is no open incident.');
+    if (!nearOffice(s)) return fail('Walk within ' + officeResponseRange + ' tiles of the office to respond.');
     const spec = EVENTS[s.incident.id];
     if (mitigate && s.bank < spec.cost) return fail('The Bank cannot cover this response.');
     if (mitigate) s.bank -= spec.cost;
@@ -661,7 +669,7 @@
   const api = { Market, staffExecutive, Campaign, campaignOrder, WIDTH, HEIGHT, REACH, LINK, TYPES, BUILD, STATIONS, PRODUCTS, CONTRACTS, STAGES, EVENTS,
     WAGE, CREDIT_COST, SAVE, clamp, terrain, dimensions, objectAt, network, create, stats, demand, placement,
     build, buildCycles, remove, rotate, commission, startProduct, deploy, isDeploymentHost, price, sign, hire, buyCredits, makePitch, takePitch,
-    resolve, closeCycle, log, restore, startUpdate, setPolicy, supported, releaseAccess, valuation, jobWork, AI_WORK_LIMIT,
+    nearOffice, officeResponseRange, resolve, closeCycle, log, restore, startUpdate, setPolicy, supported, releaseAccess, valuation, jobWork, AI_WORK_LIMIT,
     AUTO_SHIP, AUTO_BUILD, RELEASE_INTERVAL, SUPPORT_WINDOW };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SoftwareFactorio = api;
