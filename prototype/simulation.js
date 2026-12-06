@@ -4,7 +4,9 @@
 
   const Campaign = typeof module !== 'undefined' && module.exports ? require('./campaign.js') : root.SoftwareCampaign;
   const Market = typeof module !== 'undefined' && module.exports ? require('./market.js') : root.SoftwareMarket;
-  const WIDTH = 86, HEIGHT = 62, REACH = 8, LINK = 4;
+  const Geography = typeof module !== 'undefined' ? require('./geography.js') : root.SoftwareGeography;
+  const { WIDTH, HEIGHT, terrain } = Geography;
+  const REACH = 8, LINK = 4;
   const OFFICE = { id: 0, type: 'office', x: 40, y: 28, rotation: 0, level: 0 };
   const OFFICE_TIERS = [
     { name: 'Starter office', cost: 0, cycles: 0, bonus: 0, syndicatePremium: 0 },
@@ -16,7 +18,7 @@
   const TYPES = {
     business: { name: 'Local business', w: 1, h: 1 },
     office: { name: 'Starter office', w: 3, h: 2, color: '#d9b66f' },
-    relay: { name: 'Network relay', key: 1, w: 1, h: 1, price: 12, bill: 1, stage: 1, color: '#70d5d1', detail: 'Extend the office network by four tiles.' },
+    relay: { name: 'Network relay', key: 1, w: 1, h: 1, price: 12, bill: 1, stage: 1, color: '#70d5d1', detail: 'Extend the office network by four tiles. Build relays on bridges to cross rivers.' },
     studio: { name: 'Dev studio', key: 2, w: 2, h: 2, price: 90, bill: 8, stage: 2, dev: 2, color: '#c0a6f7', detail: '+2 build work each cycle while connected.' },
     vps: { name: 'VPS terminal', key: 3, w: 2, h: 1, price: 45, bill: 26, stage: 1, cpu: 52, color: '#71c2ef', detail: 'Rent 52 compute. The deposit is paid when placed.' },
     rack: { name: 'Colocation rack', key: 4, w: 2, h: 1, price: 320, bill: 32, stage: 4, cpu: 145, color: '#a5d180', detail: 'Own 145 compute in rented rack space.' },
@@ -64,17 +66,6 @@
   const VALUATION_CYCLES = 5;
   const AUTO_SHIP = 2, AUTO_BUILD = 4, RELEASE_INTERVAL = 4, SUPPORT_WINDOW = 5;
   const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
-
-  function terrain(x, y) {
-    if (x < 0 || y < 0 || x >= WIDTH || y >= HEIGHT) return 'edge';
-    const westBank = 13 + Math.round(2.5 * Math.sin(y / 7) + 1.5 * Math.cos(y / 4));
-    if (x >= westBank && x < westBank + 5 && !(y >= 27 && y <= 30)) return 'water';
-    if (y >= 27 && y <= 30 && x >= westBank && x < westBank + 5) return 'bridge';
-    if ((y >= 34 && y <= 35 && x >= 17 && x <= 70) || (x >= 60 && x <= 61 && y >= 13 && y <= 50)) return 'road';
-    if ((x >= 35 && x <= 47 && y >= 25 && y <= 33) || (x >= 51 && x <= 58 && y >= 25 && y <= 33) || (x >= 62 && x <= 73 && y >= 36 && y <= 44)) return 'yard';
-    if ((x * 53 + y * 89 + x * y * 13) % 47 === 3 && (x < 31 || x > 70 || y < 21 || y > 46)) return 'rock';
-    return 'grass';
-  }
 
   function dimensions(type, rotation = 0) {
     const { w, h } = TYPES[type];
@@ -229,7 +220,7 @@
     if (overlapsPlayer(s, x, y, w, h)) return fail('Move off the building footprint.');
     for (let dy = y; dy < y + h; dy++) {
       for (let dx = x; dx < x + w; dx++) {
-        if (!['grass', 'yard'].includes(terrain(dx, dy)) || objectAt(s, dx, dy)) return fail('This footprint needs clear ground.');
+        if (!Geography.buildable(type, dx, dy) || objectAt(s, dx, dy)) return fail('This footprint needs clear ground.');
       }
     }
     if (s.bank < spec.price) return fail('Need $' + spec.price + ' in the Bank.');
@@ -276,7 +267,7 @@
     for (let y = b.y; y < b.y + h; y++) {
       for (let x = b.x; x < b.x + w; x++) {
         const other = objectAt(s, x, y);
-        if (!['grass', 'yard'].includes(terrain(x, y)) || (other && other.id !== id)) return fail('Rotating requires a clear footprint.');
+        if (!Geography.buildable(b.type, x, y) || (other && other.id !== id)) return fail('Rotating requires a clear footprint.');
       }
     }
     b.rotation = rotation;
@@ -697,7 +688,7 @@
   }
 
   const api = { OFFICE_TIERS, upgradeOffice, Market, staffExecutive, Campaign, campaignOrder, WIDTH, HEIGHT, REACH, LINK, TYPES, BUILD, STATIONS, PRODUCTS, CONTRACTS, STAGES, EVENTS,
-    WAGE, CREDIT_COST, SAVE, clamp, terrain, dimensions, objectAt, network, create, stats, demand, placement,
+    Geography, WAGE, CREDIT_COST, SAVE, clamp, terrain, dimensions, objectAt, network, create, stats, demand, placement,
     build, buildCycles, remove, rotate, commission, startProduct, deploy, isDeploymentHost, price, sign, hire, buyCredits, makePitch, takePitch,
     nearOffice, nearBuilding, interactionRange: proximity.range, officeResponseRange: proximity.range, resolve, closeCycle, log, restore, startUpdate, setPolicy, supported, releaseAccess, valuation, jobWork, AI_WORK_LIMIT,
     AUTO_SHIP, AUTO_BUILD, RELEASE_INTERVAL, SUPPORT_WINDOW };

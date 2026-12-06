@@ -10,25 +10,48 @@
     road: ['#394743', '#3b4944', '#384642', '#3a4844'],
     bridge: ['#535752', '#585d56', '#515650', '#565c55'],
     rock: ['#4c6150', '#536754', '#4e6250', '#506653'],
+    pines: ['#334f40', '#3d5948', '#385342', '#405b46'],
+    crane: ['#74776c', '#7d8074', '#75776d', '#7d7f73'],
+    siding: ['#666057', '#6b6359', '#685f56', '#6c675e'],
+    shale: ['#a29480', '#b0a18a', '#a49781', '#9e917c'],
+    freight: ['#9d674f', '#66878a', '#b09660', '#6e8490'],
+    dock: ['#8f795c', '#997f60', '#91785b', '#957b5f'],
     water: ['#284952', '#2a4d55', '#2b4d57', '#294952']
   };
-  const sketchColors = { grass: '#49664f', yard: '#778479', road: '#4c5854', bridge: '#8c8b73', rock: '#7a8170', water: '#335b67' };
+  const sketchColors = { grass: '#49664f', yard: '#778479', road: '#4c5854', bridge: '#8c8b73', rock: '#7a8170', water: '#335b67', pines: '#2e4b3b', shale: '#b6a58b', freight: '#b28163', dock: '#bd9e71', crane: '#efc96d', siding: '#928a7d' };
 
   function hash(x, y) {
     return ((Math.imul(x + 29, 73856093) ^ Math.imul(y + 49, 19349663)) >>> 0);
   }
 
-  function raster(scale, detail) {
+  function raster(scale, detail, left, top, width, height) {
     const c = document.createElement('canvas');
-    c.width = S.WIDTH * scale; c.height = S.HEIGHT * scale;
+    c.width = width * scale; c.height = height * scale;
     const g = c.getContext('2d');
-    for (let y = 0; y < S.HEIGHT; y++) {
-      for (let x = 0; x < S.WIDTH; x++) {
+    for (let y = top; y < top + height; y++) {
+      for (let x = left; x < left + width; x++) {
         const t = S.terrain(x, y), n = hash(x, y);
-        const px = x * scale, py = y * scale;
+        const px = (x - left) * scale, py = (y - top) * scale;
         g.fillStyle = detail ? terrainColors[t][n % 4] : sketchColors[t];
         g.fillRect(px, py, scale, scale);
+        const track = S.Geography.serviceTrack(x, y);
+        if (track && t === 'grass') {
+          g.fillStyle = detail ? '#847c645c' : '#70785e';
+          const along = track === 'east';
+          for (const offset of [.12, .58]) {
+            g.fillRect(px + (along ? 0 : scale * offset), py + (along ? scale * offset : 0),
+              scale * (along ? 1 : .27), scale * (along ? .27 : 1));
+          }
+        }
         if (!detail) continue;
+        if (t === 'siding') {
+          g.fillStyle = '#393732';
+          for (let i = 0; i < scale; i += 7) g.fillRect(px + 5, py + i, 26, 4);
+          for (const i of [9, 24]) {
+            g.fillStyle = '#393d3b'; g.fillRect(px + i, py, 4, scale);
+            g.fillStyle = '#b4b2a2'; g.fillRect(px + i, py, 2, scale);
+          }
+        }
         g.fillStyle = '#182c2322';
         g.fillRect(px, py, scale, 1);
         g.fillRect(px, py, 1, scale);
@@ -44,21 +67,49 @@
             g.fillStyle = '#6d8863'; g.fillRect(px + 12, py + 12, 5, 3);
           }
         }
+        if (t === 'pines') {
+          const dx = px + 17 + n % 7, dy = py + 2 + n % 4;
+          g.fillStyle = '#233d33'; g.fillRect(dx - 8, dy + 24, 20, 5);
+          g.fillStyle = '#786d54'; g.fillRect(dx - 2, dy + 20, 4, 10);
+          for (let tier = 2; tier >= 0; tier--) {
+            const base = dy + 13 + tier * 5, half = 6 + tier * 2;
+            g.fillStyle = ['#658569', '#4c7159', '#395e4c'][tier];
+            g.beginPath(); g.moveTo(dx, base - 13); g.lineTo(dx + half, base);
+            g.lineTo(dx - half, base); g.closePath(); g.fill();
+          }
+        }
+        if (t === 'freight') {
+          g.fillStyle = '#333e3a'; g.fillRect(px + 2, py + 2, 32, 32);
+          g.fillStyle = terrainColors.freight[(Math.floor(x / 3) + Math.floor(y / 4)) % 4];
+          g.fillRect(px + 3, py + 2, 28, 30);
+          g.fillStyle = '#f4e2c451';
+          for (let i = 5; i < 30; i += 5) g.fillRect(px + i, py + 4, 2, 25);
+          g.fillStyle = '#e4d3ab'; g.fillRect(px + 6, py + 5, 7, 3);
+        }
+        if (t === 'dock') {
+          g.fillStyle = '#534d43';
+          for (let i = 0; i < scale; i += 7) g.fillRect(px + i, py, 2, scale);
+          g.fillStyle = '#d5bb8e'; g.fillRect(px + 3, py + 2, 4, 4); g.fillRect(px + 3, py + 29, 4, 4);
+        }
+        if (t === 'shale') {
+          g.fillStyle = '#716a59'; g.fillRect(px + n % 19, py + n % 17 + 9, 12, 2);
+          g.fillStyle = '#c8baa4'; g.fillRect(px + 8, py + 24, 16, 2);
+        }
         if (t === 'yard' || t === 'road' || t === 'bridge') {
           g.fillStyle = '#adbb9c24';
           g.fillRect(px + 4 + n % 8, py + 5, 3, 1);
           g.fillRect(px + 25, py + 26, 3, 1);
         }
-        if ((t === 'road' || t === 'bridge') && y === 35 && x % 2 === 0) {
+        if ((t === 'road' || t === 'bridge') && (y === 35 || y === 83) && x % 2 === 0) {
           g.fillStyle = '#d0bf795e'; g.fillRect(px + 8, py + 3, 20, 2);
         }
-        if (t === 'road' && x === 61 && y % 2 === 0 && (y < 34 || y > 35)) {
+        if (t === 'road' && [61, 103, 144].includes(x) && y % 2 === 0 && (y < 34 || y > 35)) {
           g.fillStyle = '#d0bf795e'; g.fillRect(px + 3, py + 8, 2, 20);
         }
         if (t === 'bridge') {
           g.fillStyle = '#5c5749'; g.fillRect(px, py, 2, scale);
-          if (y === 27 || y === 30) {
-            const rail = py + (y === 27 ? 2 : scale - 4);
+          if (S.terrain(x, y - 1) !== 'bridge' || S.terrain(x, y + 1) !== 'bridge') {
+            const rail = py + (S.terrain(x, y - 1) !== 'bridge' ? 2 : scale - 4);
             g.fillStyle = '#cec9a8'; g.fillRect(px, rail, scale, 2); g.fillRect(px + 4, rail - 1, 3, 5);
           }
         }
@@ -82,9 +133,26 @@
     return c;
   }
 
-  let scene, overview;
-  function ensureRasters() {
-    if (!scene) { scene = raster(TILE, true); overview = raster(MAP_TILE, false); }
+  const chunkSize = 16, chunks = new Map();
+  let overview;
+  function overviewRaster() {
+    return overview ??= raster(MAP_TILE, false, 0, 0, S.WIDTH, S.HEIGHT);
+  }
+  function drawTerrain(g, camera, w, h) {
+    const halfW = w / (2 * camera.zoom), halfH = h / (2 * camera.zoom);
+    const left = Math.max(0, Math.floor((camera.x - halfW) / chunkSize));
+    const top = Math.max(0, Math.floor((camera.y - halfH) / chunkSize));
+    const right = Math.min(Math.ceil(S.WIDTH / chunkSize), Math.ceil((camera.x + halfW) / chunkSize));
+    const bottom = Math.min(Math.ceil(S.HEIGHT / chunkSize), Math.ceil((camera.y + halfH) / chunkSize));
+    const visible = new Set();
+    for (let cy = top; cy < bottom; cy++) for (let cx = left; cx < right; cx++) {
+      const x = cx * chunkSize, y = cy * chunkSize, id = y * S.WIDTH + x;
+      const width = Math.min(chunkSize, S.WIDTH - x), height = Math.min(chunkSize, S.HEIGHT - y);
+      if (!chunks.has(id)) chunks.set(id, raster(TILE, true, x, y, width, height));
+      visible.add(id);
+      g.drawImage(chunks.get(id), x, y, width, height);
+    }
+    for (const id of chunks.keys()) if (!visible.has(id)) chunks.delete(id);
   }
   function projection(camera, width, height) {
     return { scale: camera.zoom, ox: width / 2 - camera.x * camera.zoom, oy: height / 2 - camera.y * camera.zoom };
@@ -93,7 +161,7 @@
     const { scale, ox, oy } = projection(camera, width, height);
     return { x: (x - ox) / scale, y: (y - oy) / scale };
   }
-  function fit(width, height) { return Math.max(1, Math.min((width - 46) / S.WIDTH, (height - 72) / S.HEIGHT)); }
+  function fit(width, height) { return Math.max(1, Math.min((width - 46) / S.WIDTH, (height - 120) / S.HEIGHT)); }
   function center(b) {
     const { w, h } = S.dimensions(b.type, b.rotation);
     return [b.x + w / 2, b.y + h / 2];
@@ -302,6 +370,28 @@
     g.restore();
   }
 
+  function dockCrane(g, crane) {
+    g.save(); g.translate(crane.x * TILE, crane.y * TILE);
+    g.fillStyle = '#343d3b'; g.fillRect(6, 46, 59, 17);
+    for (const x of [12, 51]) {
+      g.fillStyle = '#be8346'; g.fillRect(x, 20, 6, 33);
+      g.fillStyle = '#f5c36e'; g.fillRect(x + 1, 20, 2, 32);
+      dot(g, x + 3, 55, 6, '#263031');
+    }
+    g.fillStyle = '#594939'; g.fillRect(2, 12, 64, 12);
+    g.strokeStyle = '#f4bd65'; g.lineWidth = 2;
+    g.beginPath();
+    for (let x = 2; x < 62; x += 10) {
+      g.moveTo(x, 22); g.lineTo(x + 5, 14); g.lineTo(x + 10, 22);
+    }
+    g.stroke();
+    g.fillStyle = '#ffce77'; g.fillRect(2, 12, 64, 2);
+    g.fillStyle = '#d1d9c8'; g.fillRect(45, 5, 15, 10);
+    g.fillStyle = '#446c73'; g.fillRect(47, 7, 9, 5);
+    g.fillStyle = '#303b39'; g.fillRect(5, 24, 2, 14); g.fillRect(4, 37, 5, 3);
+    g.restore();
+  }
+
   function storefront(g, b) {
     g.save(); g.translate(b.x * TILE, b.y * TILE);
     const trim = b.closedAt ? '#858781' : b.product ? '#79ce9e' : '#ffc282';
@@ -398,7 +488,6 @@
   }
 
   function draw(canvas, s, camera, options) {
-    ensureRasters();
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -411,7 +500,8 @@
     g.fillStyle = options.map ? '#172523' : '#243a32'; g.fillRect(0, 0, w, h);
     g.save(); g.translate(ox, oy); g.scale(scale, scale);
     g.imageSmoothingEnabled = false;
-    g.drawImage(options.map ? overview : scene, 0, 0, S.WIDTH, S.HEIGHT);
+    if (options.map) g.drawImage(overviewRaster(), 0, 0, S.WIDTH, S.HEIGHT);
+    else drawTerrain(g, camera, w, h);
     if (options.map && s.stage >= 6) {
       g.strokeStyle = '#ffce8999'; g.lineWidth = 1 / scale; g.setLineDash([.7, .6]);
       for (const x of [35, 51]) {
@@ -453,6 +543,7 @@
       dot(g, s.player.x, s.player.y, Math.max(3.5 / scale, .28), '#f0ffe2');
     } else {
       g.scale(1 / TILE, 1 / TILE);
+      for (const crane of S.Geography.cranes) dockCrane(g, crane);
       for (const b of s.buildings) {
         facility(g, b, net.online.has(b.id), time);
         if (options.deploying && S.isDeploymentHost(b, net.online) && S.nearBuilding(s, b)) {
@@ -486,13 +577,16 @@
       g.font = '600 11px monospace'; g.textBaseline = 'middle';
       if (s.stage >= 6) {
         g.fillStyle = '#ffe2af'; g.textAlign = 'center';
-        for (const x of [17, 43, 68]) g.fillText(S.Campaign.regionOf(x).toUpperCase(), x * scale + ox, 12 * scale + oy);
+        for (const x of [17, 43, 105]) g.fillText(S.Campaign.regionOf(x).toUpperCase(), x * scale + ox, 12 * scale + oy);
       }
-      for (const [x, y, name] of [[41, 24, 'FOUNDERS YARD'], [65, 39, 'EAST INDUSTRIAL PARK'], [15, 21, 'WEST RIVER']]) {
-        if (scale < 4 && x !== 41) continue;
-        const dx = x * scale + ox, dy = y * scale + oy;
-        const textWidth = g.measureText(name).width;
-        g.fillStyle = '#152522ea'; g.fillRect(dx - textWidth / 2 - 4, dy - 7, textWidth + 8, 14);
+      const labels = [];
+      for (const mark of S.Geography.landmarks) {
+        const name = mark.name.toUpperCase();
+        const dx = mark.x * scale + ox, dy = mark.y * scale + oy;
+        const half = g.measureText(name).width / 2 + 4;
+        if (labels.some(label => Math.abs(dx - label.x) < half + label.half && Math.abs(dy - label.y) < 16)) continue;
+        labels.push({x: dx, y: dy, half});
+        g.fillStyle = '#152522ea'; g.fillRect(dx - half, dy - 7, half * 2, 14);
         g.fillStyle = '#ecf0da'; g.textAlign = 'center'; g.fillText(name, dx, dy + 1);
       }
     } else if (options.labels && scale >= 21) {
@@ -525,6 +619,12 @@
     if (!options.map && options.labels && scale >= 21 && options.executives.length) {
       drawStaffLabels(g, options.executives, scale, ox, oy);
     }
+    if (s.waypoint) {
+      const x = (s.waypoint.x + .5) * scale + ox, y = (s.waypoint.y + .5) * scale + oy;
+      g.fillStyle = '#182d35'; g.fillRect(x - 2, y - 20, 3, 21);
+      g.fillStyle = '#79e2ef'; g.fillRect(x + 1, y - 20, 13, 8);
+      g.fillStyle = '#368798'; g.fillRect(x + 1, y - 14, 10, 3);
+    }
     if (sales.length) drawSales(g, scale, ox, oy, time);
     if (net.grid.unpowered.size) {
       const brightness = reducedMotion.matches ? 1 : .7 + .3 * Math.cos(time * 2 * Math.PI);
@@ -538,7 +638,6 @@
   }
 
   function minimap(canvas, s, field, view, net) {
-    ensureRasters();
     const g = canvas.getContext('2d');
     const w = canvas.clientWidth * 2, h = canvas.clientHeight * 2;
     if (!w || !h) return;
@@ -548,7 +647,7 @@
     const ox = (w - scale * S.WIDTH) / 2, oy = (h - scale * S.HEIGHT) / 2;
     g.fillStyle = '#1c2a29'; g.fillRect(0, 0, w, h);
     g.imageSmoothingEnabled = false;
-    g.drawImage(overview, ox, oy, S.WIDTH * scale, S.HEIGHT * scale);
+    g.drawImage(overviewRaster(), ox, oy, S.WIDTH * scale, S.HEIGHT * scale);
     for (const b of s.buildings) {
       const [x, y] = center(b);
       dot(g, x * scale + ox, y * scale + oy, 2.5, b.buildLeft ? '#f3c476' : b.type === 'office' ? officeTrim[b.level] : net.online.has(b.id) ? S.TYPES[b.type].color : '#d48579');

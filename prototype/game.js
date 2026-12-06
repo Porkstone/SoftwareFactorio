@@ -403,7 +403,7 @@
 
   function marketDesk() {
     const shops = s.market.businesses;
-    return card('Local businesses', paragraph('Walk beside a prospect and click it to pitch a live product. Advertising can generate interested leads nearby.') + marketNews() +
+    return card('Local businesses', paragraph('Walk beside a prospect and click it to pitch a live product. Advertising can generate interested leads nearby. Check the world map for Switchyard, Slate Works and Tidewater Port, where businesses can buy 8–12 seats.') + marketNews() +
       actions(...shops.filter(b => !b.closedAt).map(b => button('visit:' + b.id, b.name + ' · ' + shopStatus(b)))));
   }
 
@@ -644,12 +644,26 @@
     clockState();
   }
 
+  function updateLocation() {
+    const district = S.Geography.districtName(view.x, view.y);
+    $('field-label').children[1].textContent = map ? 'WORLD MAP' : district.toUpperCase();
+    const pin = s.waypoint;
+    $('clear-waypoint').hidden = !pin;
+    $('waypoint-bearing').hidden = !pin;
+    if (pin) {
+      const dx = pin.x + .5 - s.player.x, dy = pin.y + .5 - s.player.y;
+      const bearing = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'][(Math.round(Math.atan2(dy, dx) * 4 / Math.PI) + 8) % 8];
+      const distance = Math.round(Math.hypot(dx, dy));
+      $('waypoint-bearing').textContent = distance <= 1 ? '⚑ At waypoint' : '⚑ ' + bearing + ' · ' + distance + ' tiles';
+    }
+  }
+
   function toggleMap() {
     if (map) map = null;
     else map = { x: S.WIDTH / 2, y: S.HEIGHT / 2, zoom: W.fit(canvas.clientWidth, canvas.clientHeight) };
     $('map-tools').hidden = !map; $('toolbar').hidden = Boolean(map);
     $('cursor-info').hidden = true;
-    $('field-label').children[1].textContent = map ? 'WORLD MAP' : 'FOUNDERS YARD';
+    updateLocation();
     canvas.classList.toggle('mapping', Boolean(map));
     mapDrag = null; mining = null; lastHover = '';
     $('yard-goal').hidden = !!map;
@@ -687,6 +701,7 @@
       case 'tab': return tab(arg);
       case 'equip': return equip(arg);
       case 'map': return toggleMap();
+      case 'clear-waypoint': s.waypoint = null; updateLocation(); return save();
       case 'home': return home();
       case 'help': advanceClock(); $('help-dialog').showModal(); return clockState();
       case 'save': return toast(save() ? 'Game saved.' : 'Could not save this game.');
@@ -809,6 +824,11 @@
     if (!dragged && pointer) {
       const cell = cursor(map);
       if (S.terrain(cell.x, cell.y) === 'edge') return;
+      if (event.shiftKey) {
+        s.waypoint = {x: cell.x, y: cell.y};
+        updateLocation(); save();
+        return;
+      }
       focusPlayer = false;
       view.x = cell.x + 0.5; view.y = cell.y + 0.5;
       toggleMap();
@@ -822,7 +842,7 @@
     const camera = map || view;
     const before = W.at(camera, canvas.clientWidth, canvas.clientHeight, pointer.x, pointer.y);
     camera.zoom = S.clamp(camera.zoom * (event.deltaY < 0 ? 1.18 : 1 / 1.18),
-      map ? 2 : 16, map ? 28 : 100);
+      map ? Math.min(2, W.fit(canvas.clientWidth, canvas.clientHeight)) : 16, map ? 28 : 100);
     const after = W.at(camera, canvas.clientWidth, canvas.clientHeight, pointer.x, pointer.y);
     camera.x = S.clamp(camera.x + before.x - after.x, 0, S.WIDTH);
     camera.y = S.clamp(camera.y + before.y - after.y, 0, S.HEIGHT);
@@ -891,7 +911,7 @@
     function passable(x, y) {
       for (const [ox, oy] of [[-.18, -.18], [.18, -.18], [-.18, .18], [.18, .18]]) {
         const tx = Math.floor(x + ox), ty = Math.floor(y + oy);
-        if (['water', 'rock', 'edge'].includes(S.terrain(tx, ty)) || S.objectAt(s, tx, ty)) return false;
+        if (!S.Geography.walkable(tx, ty) || S.objectAt(s, tx, ty)) return false;
       }
       return true;
     }
@@ -955,7 +975,9 @@
     W.draw(canvas, s, map || view, { map: Boolean(map), network: net, executives: visits.crew, view, facing, walkDistance, labels, deploying: !!releaseInHand, pointer: cell, tool, rotation, placement: validity });
     if (now > nextMini) {
       W.minimap(mini, s, canvas, view, net);
-      $('coords').textContent = Math.floor(s.player.x) + ' / ' + Math.floor(s.player.y) + ' · C' + s.cycle;
+      updateLocation();
+      const location = map ? s.player : view;
+      $('coords').textContent = Math.floor(location.x) + ' / ' + Math.floor(location.y) + ' · C' + s.cycle;
       nextMini = now + 180;
     }
     requestAnimationFrame(render);

@@ -16,7 +16,7 @@
     const doors = [];
     for (let x = office.x; x < office.x + w; x++) doors.push([x, office.y + h], [x, office.y - 1]);
     for (let y = office.y; y < office.y + h; y++) doors.push([office.x - 1, y], [office.x + w, y]);
-    const clear = (x, y) => !blocked[tile(x, y)] && !['water', 'rock', 'edge'].includes(S.terrain(x, y));
+    const clear = (x, y) => !blocked[tile(x, y)] && S.Geography.walkable(x, y);
     const queue = doors.filter(([x,y]) => clear(x,y)).map(([x,y]) => tile(x,y));
     const paths = new Map();
     const door = queue[0] ?? tile(office.x + 1, office.y + h - 1);

@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="game.css">
   <script defer src="campaign.js"></script>
   <script defer src="proximity.js"></script>
+  <script defer src="geography.js"></script>
   <script defer src="market.js"></script>
   <script defer src="simulation.js"></script>
   <script defer src="visits.js"></script>
@@ -35,7 +36,7 @@
     <div class="workspace">
       <section id="field" aria-label="Construction field">
         <canvas id="world" aria-label="Construction world. Use W A S D to move and the mouse wheel to zoom."></canvas>
-        <div id="field-label" class="field-label"><span class="state-lamp"></span><span>FOUNDERS YARD</span><small id="coords"></small></div>
+        <div id="field-label" class="field-label"><span class="state-lamp"></span><span>FOUNDERS YARD</span><small id="coords"></small><small id="waypoint-bearing" hidden></small></div>
         <div class="yard-goal" id="yard-goal"></div>
         <button data-action="field-task" id="field-task" class="field-task" hidden></button>
         <div id="site-outline" hidden></div>
@@ -51,7 +52,8 @@
           <button data-action="help" title="Controls and save menu (Esc)"><span aria-hidden="true">?</span> Help</button>
         </nav>
         <div class="map-tools" id="map-tools" hidden>
-          <span>Drag to pan · Wheel to zoom · Click to locate</span>
+          <span>Drag to pan · Wheel to zoom · Click to inspect · Shift-click to pin a waypoint</span>
+          <button id="clear-waypoint" data-action="clear-waypoint" hidden>Clear waypoint</button>
           <button data-action="home">Back to player</button>
         </div>
         <div id="toast" class="toast" role="status" hidden></div>
@@ -103,7 +105,7 @@
     <dl class="bindings">
       <div><dt><kbd>W A S D</kbd></dt><dd>Walk or pan the map</dd></div>
       <div><dt><kbd>Wheel</kbd></dt><dd>Zoom the main view or map</dd></div>
-      <div><dt><kbd>Tab</kbd> / <kbd>M</kbd></dt><dd>Toggle the world map</dd></div>
+      <div><dt><kbd>Tab</kbd> / <kbd>M</kbd></dt><dd>Toggle the world map. Shift-click it to pin a destination and follow its compass bearing on foot.</dd></div>
       <div><dt><kbd>E</kbd> / <kbd>Pause</kbd></dt><dd>Toggle build palette / billing clock</dd></div>
       <div><dt><kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd>, <kbd>P</kbd></dt><dd>Select equipment</dd></div>
       <div><dt><kbd>Left click</kbd></dt><dd>Place equipment or open a facility</dd></div>

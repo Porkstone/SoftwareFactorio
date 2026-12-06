@@ -13,6 +13,9 @@
   const streets = ['Linden', 'Redfern', 'Juniper', 'Millpond', 'Elm', 'Copper', 'Willow', 'Birch'];
   const lots = [[45,33],[39,36],[46,36],[35,33],[51,33],[32,36],[54,36],[29,33],[57,33],
     [25,36],[63,33],[22,33],[67,36],[58,24],[62,20],[58,42],[62,46],[59,16],[70,33],[26,33]];
+  const geography = typeof module !== 'undefined' ? require('./geography.js') : root.SoftwareGeography;
+  const districtLots = geography.districts.map(d =>
+    [[-6, -1], [-3, -2], [4, 1], [7, -2], [-1, -3], [6, -4]].map(([dx, dy]) => [d.x + dx, d.y + dy]));
   const shocks = ['Credit squeeze', 'Retail recession', 'Trade slowdown'];
 
   function roll(m) {
@@ -30,14 +33,19 @@
     if (s.cycle < m.nextOpening) return;
     m.nextOpening = s.cycle + 2 + Math.floor(roll(m) * 3);
     m.businesses = m.businesses.filter(b => !b.closedAt || s.cycle - b.closedAt < 8);
-    const available = lots.filter(([x,y]) => vacant(x,y));
+    // Keep early pitches close to the office. Every fourth opening builds an outlying market.
+    const outlying = m.serial >= 3 && m.serial % 4 === 3;
+    const district = districtLots[Math.floor(m.serial / 4) % districtLots.length];
+    let available = (outlying ? district : lots).filter(([x,y]) => vacant(x,y));
+    if (!available.length) available = [...lots, ...districtLots.flat()].filter(([x,y]) => vacant(x,y));
     if (!available.length) return;
     const [x,y] = available[Math.floor(roll(m) * Math.min(available.length, m.serial < 3 ? 3 : 6))];
+    const remote = !lots.some(([lx, ly]) => lx === x && ly === y);
     const serial = m.serial++, trade = trades[serial % trades.length];
     const block = Math.floor(serial / (streets.length * trades.length));
     const name = streets[(Math.floor(serial / trades.length) + serial) % streets.length] + ' ' + trade[0] + (block ? ' ' + (block + 1) : '');
     m.businesses.push({ id: 'shop-' + serial, type: 'business', x, y, name, interest: trade[1],
-      seats: 4 + Math.floor(roll(m) * 5), product: null, closedAt: null });
+      seats: (remote ? 8 : 4) + Math.floor(roll(m) * 5), product: null, closedAt: null });
   }
   function prospects(s, center) {
     return s.market.businesses.filter(b => !b.product && !b.closedAt && !(b.retryAt > s.cycle) && Math.hypot(b.x - center.x, b.y - center.y) <= radius);
