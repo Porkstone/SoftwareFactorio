@@ -309,13 +309,8 @@
         }
       }
       for (const b of s.market.businesses) storefront(g, b);
-      const px = s.player.x * TILE, py = s.player.y * TILE;
-      g.fillStyle = '#1b2521a0'; g.fillRect(px - 7, py + 3, 14, 7);
-      g.fillStyle = '#25362d'; g.fillRect(px - 5, py + 3, 10, 6);
-      g.fillStyle = '#9fcfaa'; g.fillRect(px - 7, py - 5, 14, 10);
-      g.fillStyle = '#e5d391'; g.fillRect(px - 4, py - 11, 8, 8);
-      g.fillStyle = '#d9ecba'; g.fillRect(px - 6, py - 13, 12, 4);
-      g.fillStyle = '#36483a'; g.fillRect(px + (options.facing < 0 ? -5 : 1), py - 6, 4, 2);
+      root.SoftwareAvatar.draw(g, s.player.x * TILE, s.player.y * TILE, options.facing,
+        options.walkDistance, time, reducedMotion.matches);
 
       if (options.pointer) {
         const { x, y } = options.pointer;

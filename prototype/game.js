@@ -12,7 +12,8 @@
   let siteSection = '', palette = false, fieldTask = null, releaseInHand = null;
   let running = s.clock?.running ?? true, speed = s.clock?.speed ?? 1, elapsed = s.clock?.elapsed ?? 0;
   let lastTime = performance.now(), lastClock = lastTime, nextMini = 0;
-  let keys = new Set(), pointer = null, mapDrag = null, mining = null, facing = 1;
+  let keys = new Set(), pointer = null, mapDrag = null, mining = null;
+  let facing = 'south', walkDistance = 0;
   let lastHover = '', toastTimer, moved = false, focusPlayer = true;
 
   function load() {
@@ -641,7 +642,7 @@
       case 'reset': advanceClock(); $('reset-dialog').showModal(); return clockState();
       case 'confirm-reset':
         $('reset-dialog').close(); $('help-dialog').close();
-        keys.clear(); mining = null; pointer = null; rotation = 0; labels = true; moved = false;
+        keys.clear(); facing = 'south'; walkDistance = 0; mining = null; pointer = null; rotation = 0; labels = true; moved = false;
         clearTimeout(toastTimer); $('toast').hidden = true;
         s = S.create(); lastClock = performance.now(); running = true; elapsed = 0; speed = 1; tool = null; picked = null;
         home(); chooseSite(null); tab('ops'); requestCompanyName(); return save();
@@ -814,19 +815,18 @@
   window.addEventListener('blur', () => { keys.clear(); mining = null; mapDrag = null; if (moved) save(); });
 
   function walk(dt) {
-    if (document.querySelector('dialog[open]')) { keys.clear(); return; }
+    if (document.querySelector('dialog[open]')) { keys.clear(); return 0; }
     let dx = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
     let dy = Number(keys.has('KeyS')) - Number(keys.has('KeyW'));
-    if (!dx && !dy) return;
+    if (!dx && !dy) return 0;
     const magnitude = Math.hypot(dx, dy);
     const rate = dt * (map ? 16 : 7.2) / magnitude;
     dx *= rate; dy *= rate;
     if (map) {
       map.x = S.clamp(map.x + dx, 0, S.WIDTH);
       map.y = S.clamp(map.y + dy, 0, S.HEIGHT);
-      return;
+      return 0;
     }
-    if (dx) facing = Math.sign(dx);
     function passable(x, y) {
       for (const [ox, oy] of [[-.18, -.18], [.18, -.18], [-.18, .18], [.18, .18]]) {
         const tx = Math.floor(x + ox), ty = Math.floor(y + oy);
@@ -834,15 +834,23 @@
       }
       return true;
     }
+    const { x, y } = s.player;
     if (passable(s.player.x + dx, s.player.y)) s.player.x += dx;
     if (passable(s.player.x, s.player.y + dy)) s.player.y += dy;
-    focusPlayer = true; moved = true;
+    focusPlayer = true;
+    const actualX = s.player.x - x, actualY = s.player.y - y;
+    if (!actualX && !actualY) return 0;
+    if (actualX) facing = actualX < 0 ? 'west' : 'east';
+    else facing = actualY < 0 ? 'north' : 'south';
+    moved = true;
+    return Math.hypot(actualX, actualY);
   }
 
   function render(now) {
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
-    walk(dt);
+    const distance = walk(dt);
+    walkDistance = distance ? walkDistance + distance : 0;
     if (mining && now >= mining.end) {
       const cell = cursor(), id = mining.id;
       mining = null;
@@ -872,7 +880,7 @@
       lastHover = hover;
     }
     positionField();
-    W.draw(canvas, s, map || view, { map: Boolean(map), network: net, view, facing, labels, deploying: !!releaseInHand, pointer: cell, tool, rotation, placement: validity });
+    W.draw(canvas, s, map || view, { map: Boolean(map), network: net, view, facing, walkDistance, labels, deploying: !!releaseInHand, pointer: cell, tool, rotation, placement: validity });
     if (now > nextMini) {
       W.minimap(mini, s, canvas, view, net);
       $('coords').textContent = Math.floor(s.player.x) + ' / ' + Math.floor(s.player.y) + ' · C' + s.cycle;
