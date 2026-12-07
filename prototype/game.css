@@ -70,6 +70,8 @@ kbd { display: inline-block; min-width: 1.35em; text-align: center; background: 
 .slot.locked { opacity: .48; }
 .symbol { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; font: 700 21px/1 var(--mono); color: var(--object, var(--accent)); }
 .keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 9px; margin: 5px 0 0; color: #edf4e8; font-size: 10px; background: #14211cba; border-radius: 5px; padding: 3px; }
+#travel-mode { font: inherit; padding: 0 4px; }
+#travel-mode[aria-pressed="true"] { color: #ffbb9f; border-color: #d78e77; }
 .toast { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); color: var(--text); background: #142321f5; border: 1px solid #8ea983; border-radius: 5px; padding: 7px 12px; max-width: 85%; pointer-events: none; font-size: 12px; }
 .toast.bad { border-color: #b7776b; }
 .cursor-info { position: absolute; left: 12px; bottom: 104px; background: #14201eea; border: 1px solid #65786e; border-radius: 4px; color: var(--text); padding: 6px 9px; font-size: 11px; pointer-events: none; max-width: 44%; }

@@ -289,12 +289,17 @@
 
   function officeUpgrades() {
     const office = s.buildings[0], current = S.OFFICE_TIERS[office.level], next = S.OFFICE_TIERS[office.level + 1];
+    const lock = S.sportsCarLock(s), cost = S.SPORTS_CAR.price;
+    const car = card('Sports car', paragraph('Travel 2.5× faster with WASD.') + (s.sportsCar ?
+      paragraph('Owned. Press V to switch between driving and walking.') :
+      paragraph(lock || (s.bank < cost ? 'Save ' + dollars(cost) + ' in the Bank to purchase.' : 'Available to purchase.')) +
+      button('buy-sports-car', 'Buy sports car · ' + dollars(cost), 'primary', !!lock || s.bank < cost)));
     let body = card(current.name, paragraph(current.bonus ? officeTerms(current) : 'Investors use your five-cycle profit record to price a round.'));
-    if (!next) return body + paragraph('All office upgrades are complete.');
+    if (!next) return body + paragraph('All office upgrades are complete.') + car;
     body += card(next.name, paragraph(officeTerms(next)) + (office.renovationLeft ?
       paragraph('Renovation underway · ' + cycles(office.renovationLeft) + ' remaining') :
       actions(button('upgrade-office', 'Renovate · ' + dollars(next.cost) + ' · ' + cycles(next.cycles), 'primary', s.bank < next.cost))));
-    return body;
+    return body + car;
   }
 
   function fundraising() {
@@ -575,6 +580,10 @@
   }
 
   function refresh() {
+    const travelMode = $('travel-mode');
+    travelMode.hidden = !s.sportsCar;
+    $('travel-mode-label').textContent = s.sportsCar === 'driving' ? 'Drive' : 'Walk';
+    travelMode.setAttribute('aria-pressed', String(s.sportsCar === 'driving'));
     visits.sync(s);
     net = S.network(s);
     const st = S.stats(s);
@@ -768,6 +777,13 @@
       case 'recruit': return commit(S.staffExecutive(s, arg, 1));
       case 'release-exec': return commit(S.staffExecutive(s, arg, -1));
       case 'upgrade-office': return commit(S.upgradeOffice(s), 'build');
+      case 'buy-sports-car': return commit(S.buySportsCar(s));
+      case 'travel-mode':
+        if (s.sportsCar && !map) {
+          s.sportsCar = s.sportsCar === 'driving' ? 'walking' : 'driving';
+          return commit({ ok: true, message: s.sportsCar === 'driving' ? 'Driving the sports car.' : 'Traveling on foot.' });
+        }
+        return;
       case 'commission': return commit(S.commission(s), 'work');
       case 'project': return commit(S.startProduct(s, arg), 'work');
       case 'update': return commit(S.startUpdate(s, arg), 'work');
@@ -911,6 +927,7 @@
     }
     if (event.code === 'KeyM' || (event.code === 'Tab' && !event.shiftKey)) { event.preventDefault(); toggleMap(); }
     if (event.code === 'KeyE') { event.preventDefault(); openPalette(); }
+    if (event.code === 'KeyV' && s.sportsCar && !map) { event.preventDefault(); handle('travel-mode'); }
     if (event.code === 'Pause') { event.preventDefault(); handle('pause'); }
     if (event.code === 'F9') { event.preventDefault(); home(); }
     if (event.code === 'AltLeft' || event.code === 'AltRight') { event.preventDefault(); labels = !labels; }
@@ -944,7 +961,9 @@
     let dy = Number(keys.has('KeyS')) - Number(keys.has('KeyW'));
     if (!dx && !dy) return 0;
     const magnitude = Math.hypot(dx, dy);
-    const rate = dt * (map ? 16 : 7.2) / magnitude;
+    const driving = s.sportsCar === 'driving';
+    const speed = map ? 16 : driving ? S.SPORTS_CAR.speed : 7.2;
+    const rate = dt * speed / magnitude;
     dx *= rate; dy *= rate;
     if (map) {
       map.x = S.clamp(map.x + dx, 0, S.WIDTH);
@@ -959,8 +978,13 @@
       return true;
     }
     const { x, y } = s.player;
-    if (passable(s.player.x + dx, s.player.y)) s.player.x += dx;
-    if (passable(s.player.x, s.player.y + dy)) s.player.y += dy;
+    // Keep collision checks spaced as closely as they are at walking speed.
+    const steps = driving ? Math.max(1, Math.ceil(dt * speed / .36)) : 1;
+    dx /= steps; dy /= steps;
+    for (let step = 0; step < steps; step++) {
+      if (passable(s.player.x + dx, s.player.y)) s.player.x += dx;
+      if (passable(s.player.x, s.player.y + dy)) s.player.y += dy;
+    }
     focusPlayer = true;
     const actualX = s.player.x - x, actualY = s.player.y - y;
     if (!actualX && !actualY) return 0;

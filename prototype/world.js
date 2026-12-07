@@ -518,6 +518,33 @@
     }
   }
 
+  const carColor = '#ff9a73';
+  const carHeading = { east: 0, south: Math.PI / 2, west: Math.PI, north: -Math.PI / 2 };
+
+  function sportsCar(g, x, y, facing) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(carHeading[facing]);
+    g.fillStyle = '#182320';
+    g.fillRect(-15, -8, 30, 17);
+    for (const axle of [-10, 7]) {
+      g.fillRect(axle, -10, 6, 3);
+      g.fillRect(axle, 8, 6, 3);
+    }
+    g.fillStyle = '#a94e49';
+    g.fillRect(-15, -7, 30, 14);
+    g.fillRect(-13, -8, 25, 16);
+    g.fillStyle = carColor;
+    g.fillRect(-12, -7, 25, 3);
+    g.fillRect(6, -4, 7, 8);
+    g.fillStyle = '#243e48'; g.fillRect(-8, -5, 14, 10);
+    g.fillStyle = '#789cab'; g.fillRect(2, -4, 3, 8); g.fillRect(-7, -3, 2, 6);
+    g.fillStyle = '#e77863'; g.fillRect(-4, -5, 5, 10);
+    g.fillStyle = '#ffeeac'; g.fillRect(13, -6, 2, 3); g.fillRect(13, 3, 2, 3);
+    g.fillStyle = '#ff7d7c'; g.fillRect(-15, -6, 2, 3); g.fillRect(-15, 3, 2, 3);
+    g.restore();
+  }
+
   function powerWarning(g, x, y, radius, brightness) {
     g.save();
     g.translate(x, y);
@@ -643,7 +670,7 @@
       const view = options.view;
       g.strokeStyle = '#ecf3d3a0'; g.lineWidth = 1 / scale;
       g.strokeRect(view.x - w / (2 * view.zoom), view.y - h / (2 * view.zoom), w / view.zoom, h / view.zoom);
-      dot(g, s.player.x, s.player.y, Math.max(3.5 / scale, .28), '#f0ffe2');
+      dot(g, s.player.x, s.player.y, Math.max(3.5 / scale, .28), s.sportsCar === 'driving' ? carColor : '#f0ffe2');
     } else {
       g.scale(1 / TILE, 1 / TILE);
       for (const crane of S.Geography.cranes) dockCrane(g, crane);
@@ -660,7 +687,8 @@
         root.SoftwareAvatar.draw(g, worker.x * TILE, worker.y * TILE, worker.facing,
           worker.distance, time, reducedMotion.matches, worker.role);
       }
-      root.SoftwareAvatar.draw(g, s.player.x * TILE, s.player.y * TILE, options.facing,
+      if (s.sportsCar === 'driving') sportsCar(g, s.player.x * TILE, s.player.y * TILE, options.facing);
+      else root.SoftwareAvatar.draw(g, s.player.x * TILE, s.player.y * TILE, options.facing,
         options.walkDistance, time, reducedMotion.matches);
 
       if (options.pointer) {
@@ -765,7 +793,7 @@
     const vw = field.clientWidth / view.zoom * scale, vh = field.clientHeight / view.zoom * scale;
     g.strokeStyle = '#edf5d4b0';
     g.strokeRect(view.x * scale + ox - vw / 2, view.y * scale + oy - vh / 2, vw, vh);
-    dot(g, s.player.x * scale + ox, s.player.y * scale + oy, 3, '#f5ffe4');
+    dot(g, s.player.x * scale + ox, s.player.y * scale + oy, 3, s.sportsCar === 'driving' ? carColor : '#f5ffe4');
   }
 
   root.SoftwareWorld = { TILE, at, fit, draw, minimap, targetAtPointer, showSales, clearSales };

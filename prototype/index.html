@@ -61,7 +61,7 @@
         <div class="toolbar" id="toolbar">
           <div id="selection-hint">Select equipment to build</div>
           <div id="hotbar" aria-label="Equipment quickbar"></div>
-          <div class="keys"><span><kbd>WASD</kbd> Move</span><span><kbd>Wheel</kbd> Zoom</span><span><kbd>R</kbd> Rotate</span><span><kbd>Q</kbd> Clear</span><span><kbd>E</kbd> Inventory</span></div>
+          <div class="keys"><span><kbd>WASD</kbd> Move</span><span><kbd>Wheel</kbd> Zoom</span><span><kbd>R</kbd> Rotate</span><span><kbd>Q</kbd> Clear</span><span><kbd>E</kbd> Inventory</span><button id="travel-mode" data-action="travel-mode" aria-label="Drive sports car" aria-pressed="false" hidden><kbd>V</kbd> <span id="travel-mode-label"></span></button></div>
         </div>
       </section>
       <aside class="console" id="reports" aria-label="Yard reports" hidden>
@@ -103,7 +103,8 @@
     </fieldset>
     <p>Earn a commission, build a connected VPS terminal, then ship software. The billing clock runs while you play. Use 1×, 2× or 4× speed or pause it. This manual pauses the clock. Walk within 1.5 tiles of the building you want to use, then click it. Click the office or a dev studio to start software. Click a connected VPS, rack or data center to deploy. Test labs manage automation, and the office handles staffing and finance. When an incident appears, walk your avatar back to the office and open Incident before the next bill.</p>
     <dl class="bindings">
-      <div><dt><kbd>W A S D</kbd></dt><dd>Walk or pan the map</dd></div>
+      <div><dt><kbd>W A S D</kbd></dt><dd>Walk, drive, or pan the map</dd></div>
+      <div><dt><kbd>V</kbd></dt><dd>Switch between driving and walking once you own a sports car</dd></div>
       <div><dt><kbd>Wheel</kbd></dt><dd>Zoom the main view or map</dd></div>
       <div><dt><kbd>Tab</kbd> / <kbd>M</kbd></dt><dd>Toggle the world map. Shift-click it to pin a destination and follow its compass bearing on foot.</dd></div>
       <div><dt><kbd>E</kbd> / <kbd>Pause</kbd></dt><dd>Toggle build palette / billing clock</dd></div>

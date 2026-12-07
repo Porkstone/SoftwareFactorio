@@ -71,6 +71,7 @@
     cooling: { title: 'Cooling fault', detail: 'Owned equipment needs a short maintenance window.', impact: 'Some owned capacity may be unavailable.', fix: 'Approve emergency repairs', cost: 36, loss: 54, reduced: 7, pool: 'owned' }
   };
   const WAGE = 48, CREDIT_COST = 30, SAVE = 4;
+  const SPORTS_CAR = { price: 250_000, speed: 18 };
   const AI_WORK_LIMIT = 3;
   const VALUATION_CYCLES = 5;
   const AUTO_SHIP = 2, AUTO_BUILD = 4, RELEASE_INTERVAL = 4, SUPPORT_WINDOW = 5;
@@ -552,6 +553,23 @@
 
   function nearOffice(s) { return nearBuilding(s, s.buildings[0]); }
 
+  function sportsCarLock(s) {
+    return Math.max(s.campaign.lastRoundValue, valuation(s).preMoney ?? 0) <= 100_000_000
+      ? 'Your company must be worth more than $100 million.' : '';
+  }
+
+  function buySportsCar(s) {
+    if (!nearOffice(s)) return fail('Walk up to the office to buy a sports car.');
+    if (s.sportsCar) return fail('You already own a sports car.');
+    const locked = sportsCarLock(s);
+    if (locked) return fail(locked);
+    if (s.bank < SPORTS_CAR.price) return fail('Keep $250,000 in the Bank to buy the sports car.');
+    s.bank -= SPORTS_CAR.price;
+    s.sportsCar = 'driving';
+    log(s, 'Bought a sports car for $250,000.');
+    return ok('Sports car purchased. Use WASD to drive or V to switch to walking.');
+  }
+
   function resolve(s, mitigate) {
     if (!s.incident || s.incident.resolution) return fail('There is no open incident.');
     if (!nearOffice(s)) return fail('Walk within ' + proximity.range + ' tiles of the office to respond.');
@@ -779,7 +797,7 @@
   }
 
   const api = { OFFICE_TIERS, upgradeOffice, Market, staffExecutive, Campaign, campaignOrder, WIDTH, HEIGHT, REACH, LINK, TYPES, BUILD, STATIONS, PRODUCTS, CONTRACTS, STAGES, EVENTS,
-    Geography, WAGE, CREDIT_COST, SAVE, clamp, terrain, dimensions, objectAt, network, create, stats, demand, buildLock, placement,
+    Geography, WAGE, CREDIT_COST, SAVE, SPORTS_CAR, sportsCarLock, buySportsCar, clamp, terrain, dimensions, objectAt, network, create, stats, demand, buildLock, placement,
     build, buildCycles, remove, rotate, commission, startProduct, deploy, isDeploymentHost, price, sign, hire, buyCredits, makePitch, takePitch,
     nearOffice, nearBuilding, interactionRange: proximity.range, officeResponseRange: proximity.range, resolve, closeCycle, log, restore, startUpdate, setPolicy, supported, releaseAccess, valuation, jobWork, AI_WORK_LIMIT,
     staffResearchCenter, AI_MILESTONES, RESEARCH_GOAL, RESEARCHER_WAGE, RESEARCHER_LIMIT, robotsPerCycle,
