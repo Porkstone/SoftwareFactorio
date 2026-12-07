@@ -560,8 +560,12 @@
 
   function nearOffice(s) { return nearBuilding(s, s.buildings[0]); }
 
+  function companyValue(s) {
+    return Math.max(s.campaign.lastRoundValue, valuation(s).preMoney ?? 0);
+  }
+
   function sportsCarLock(s) {
-    return Math.max(s.campaign.lastRoundValue, valuation(s).preMoney ?? 0) <= 100_000_000
+    return companyValue(s) <= 100_000_000
       ? 'Your company must be worth more than $100 million.' : '';
   }
 
@@ -577,14 +581,20 @@
     return ok('Sports car purchased. Use WASD to drive or V to switch to walking.');
   }
 
+  function incidentFee(s) {
+    // Incidents carried over from older saves keep their original price.
+    return s.incident?.fee ?? EVENTS[s.incident?.id]?.cost ?? 0;
+  }
+
   function resolve(s, mitigate) {
     if (!s.incident || s.incident.resolution) return fail('There is no open incident.');
     if (!nearOffice(s)) return fail('Walk within ' + proximity.range + ' tiles of the office to respond.');
     const spec = EVENTS[s.incident.id];
-    if (mitigate && s.bank < spec.cost) return fail('The Bank cannot cover this response.');
-    if (mitigate) s.bank -= spec.cost;
+    const fee = incidentFee(s);
+    if (mitigate && s.bank < fee) return fail('The Bank cannot cover this response.');
+    if (mitigate) s.bank -= fee;
     s.incident.resolution = mitigate ? 'mitigated' : 'accepted';
-    log(s, spec.title + (mitigate ? ': mitigation approved for $' + spec.cost + '.' : ': rode out the disruption.'));
+    log(s, spec.title + (mitigate ? ' · mitigation approved for $' + fee + '.' : ' · rode out the disruption.'));
     return ok('Response recorded for this billing cycle.');
   }
 
@@ -732,7 +742,8 @@
 
     const expansion = s.stage >= 6 ? Campaign.settle(s, base, cap.dc, rows) : { income: 0, bills: 0, threeRegions: false };
     income += expansion.income;
-    const incidentCost = s.incident?.resolution === 'mitigated' ? EVENTS[s.incident.id].cost : 0;
+    const incidentCost = s.incident?.resolution === 'mitigated' ? incidentFee(s) : 0;
+    if (incidentCost) rows.push({ name: EVENTS[s.incident.id].title, detail: 'Prepaid mitigation', value: -incidentCost });
     const expense = base.bills + expansion.bills + incidentCost + adSpend, profit = income - expense;
     const reliability = need > 0 ? servedTotal / need : null;
     s.bank += income - base.bills - expansion.bills;
@@ -792,7 +803,8 @@
       if (s.campaign.modules) eligible.push('link');
       if (['launch', 'survey'].includes(s.campaign.mission?.id)) eligible.push('window');
       const id = eligible[Math.floor(random(s) * eligible.length)];
-      s.incident = { id, resolution: null };
+      const fee = Math.round(EVENTS[id].cost * Math.max(1, companyValue(s) / 100_000));
+      s.incident = { id, resolution: null, fee };
       s.strikes++;
       log(s, 'Incident reported: ' + EVENTS[id].title + '.');
     }
@@ -808,7 +820,7 @@
   const api = { OFFICE_TIERS, upgradeOffice, Market, staffExecutive, Campaign, campaignOrder, WIDTH, HEIGHT, REACH, LINK, TYPES, BUILD, STATIONS, PRODUCTS, CONTRACTS, STAGES, EVENTS,
     Geography, WAGE, CREDIT_COST, SAVE, SPORTS_CAR, sportsCarLock, buySportsCar, clamp, terrain, dimensions, objectAt, network, create, stats, demand, buildLock, placement,
     build, buildCycles, remove, rotate, commission, startProduct, deploy, isDeploymentHost, price, sign, hire, buyCredits, makePitch, takePitch,
-    nearOffice, nearBuilding, interactionRange: proximity.range, officeResponseRange: proximity.range, resolve, closeCycle, log, restore, startUpdate, setPolicy, supported, releaseAccess, valuation, jobWork, AI_WORK_LIMIT,
+    nearOffice, nearBuilding, interactionRange: proximity.range, officeResponseRange: proximity.range, incidentFee, resolve, closeCycle, log, restore, startUpdate, setPolicy, supported, releaseAccess, valuation, jobWork, AI_WORK_LIMIT,
     staffResearchCenter, AI_MILESTONES, RESEARCH_GOAL, RESEARCHER_WAGE, RESEARCHER_LIMIT, robotsPerCycle,
     AUTO_SHIP, AUTO_BUILD, RELEASE_INTERVAL, SUPPORT_WINDOW };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

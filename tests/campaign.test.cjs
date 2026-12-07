@@ -25,7 +25,7 @@ function order(s, action, arg) {
 function tick(s, times = 1) {
   for (let i = 0; i < times; i++) {
     const bank = s.bank;
-    const prepaid = s.incident?.resolution === 'mitigated' ? S.EVENTS[s.incident.id].cost : 0;
+    const prepaid = s.incident?.resolution === 'mitigated' ? S.incidentFee(s) : 0;
     S.closeCycle(s);
     assert.equal(s.bank - bank, s.last.profit + prepaid);
   }

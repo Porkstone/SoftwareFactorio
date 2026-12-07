@@ -178,12 +178,13 @@
 
   function incident() {
     if (!s.incident) return '';
-    const e = S.EVENTS[s.incident.id];
+    const e = S.EVENTS[s.incident.id], fee = S.incidentFee(s);
     return '<section class="card alert"><span class="tag">OPEN INCIDENT · THIS CYCLE</span><h3>' + escape(e.title) +
       '</h3>' + paragraph(e.detail + ' ' + e.impact + ' Respond before the next settlement or absorb the disruption.') + (s.incident.resolution ?
-        paragraph(s.incident.resolution === 'mitigated' ? 'Mitigation approved.' : 'Proceeding without extra spending.') :
+        paragraph(s.incident.resolution === 'mitigated' ? 'Mitigation approved · ' + dollars(fee) + ' paid.' : 'Proceeding without extra spending.') :
         (incidentInReach ? '' : paragraph('Walk within ' + S.interactionRange + ' tiles of any side of the office to respond.')) +
-        actions(button('mitigate', e.fix + ' · ' + dollars(e.cost), '', !incidentInReach), button('absorb', 'Ride it out', '', !incidentInReach))) + '</section>';
+        paragraph('Mitigation fees scale with company value when the incident is reported.') +
+        actions(button('mitigate', e.fix + ' · ' + dollars(fee), '', !incidentInReach), button('absorb', 'Ride it out', '', !incidentInReach))) + '</section>';
   }
 
   function operations(st) {
