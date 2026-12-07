@@ -50,3 +50,38 @@ test('campaign visits prioritize targets and leads, and closed or enclosed shops
   loaded.sync(s); loaded.update(.1);
   assert.ok(loaded.crew.every(w => w.shop.id === 'client'));
 });
+
+test('executives are visible on the way to and from a visit and disappear indoors', () => {
+  const s = yard(), visits = Visits.create();
+  s.market.businesses = s.market.businesses.slice(0, 1);
+  s.market.sales = 1;
+  visits.sync(s);
+  assert.equal(visits.traveling.length, 0);
+  visits.update(0);
+  const [worker] = visits.traveling;
+  assert.equal(worker.shop.id, 'client');
+  const travel = (worker.path.length - 1) / 2.8;
+
+  visits.update(travel);
+  assert.ok(worker.meeting);
+  assert.equal(visits.traveling.length, 0);
+  visits.update(2);
+  assert.equal(visits.traveling.length, 0);
+  visits.update(1.1);
+  assert.ok(worker.returning);
+  assert.deepEqual(visits.traveling, [worker]);
+
+  visits.update(travel);
+  assert.equal(worker.shop, null);
+  assert.equal(visits.traveling.length, 0);
+  visits.update(2);
+  assert.equal(visits.traveling.length, 0);
+  visits.update(1.1);
+  assert.deepEqual(visits.traveling, [worker]);
+  assert.equal(worker.returning, false);
+
+  s.market.businesses[0].closedAt = s.cycle;
+  visits.sync(s);
+  visits.update(0);
+  assert.equal(visits.traveling.length, 0);
+});

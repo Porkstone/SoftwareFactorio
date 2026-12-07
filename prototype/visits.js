@@ -54,6 +54,7 @@
   function create() {
     let company, network, boardKey;
     const crew = [];
+    const indoorTime = 3;
     function sync(s) {
       if (s !== company) { crew.length = 0; boardKey = null; company = s; }
       for (let i = crew.length - 1; i >= 0; i--) {
@@ -74,7 +75,7 @@
       }
       for (const role of Object.keys(S.Market.roles)) {
         for (let slot = 0; slot < s.market[role]; slot++) {
-          if (!crew.some(w => w.role === role && w.slot === slot)) crew.push({ role, slot, visits: 0, shop: null });
+          if (!crew.some(w => w.role === role && w.slot === slot)) crew.push({ role, slot, visits: 0, shop: null, officeTime: 0 });
         }
       }
     }
@@ -106,6 +107,10 @@
 
     function update(dt) {
       for (const worker of crew) {
+        if (worker.officeTime > 0) {
+          worker.officeTime = Math.max(0, worker.officeTime - dt);
+          if (worker.officeTime > 0) continue;
+        }
         if (!worker.shop) assign(worker);
         const lane = (worker.role === 'sales' ? -.16 : .16) + (worker.slot ? .09 : -.09);
         const door = network.door;
@@ -116,7 +121,7 @@
         }
         worker.age += dt;
         const path = worker.path, length = path.length - 1, speed = 2.8;
-        const travel = length / speed, stop = travel + 3;
+        const travel = length / speed, stop = travel + indoorTime;
         const returning = worker.age >= stop;
         worker.meeting = worker.age >= travel && !returning;
         const progress = returning ? Math.max(0, length - (worker.age - stop) * speed) : Math.min(length, worker.age * speed);
@@ -130,10 +135,16 @@
         worker.facing = fx ? (fx < 0 ? 'west' : 'east') : (fy < 0 ? 'north' : 'south');
         worker.distance = worker.meeting ? 0 : progress;
         worker.returning = returning;
-        if (worker.age >= stop + travel) worker.shop = null;
+        if (worker.age >= stop + travel) {
+          worker.shop = null;
+          worker.officeTime = indoorTime;
+        }
       }
     }
-    return { crew, sync, update };
+    return {
+      crew, sync, update,
+      get traveling() { return crew.filter(worker => worker.shop && !worker.meeting); }
+    };
   }
   if (typeof module === 'undefined') root.ExecutiveVisits = { create };
   else module.exports = { create };

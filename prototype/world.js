@@ -539,7 +539,7 @@
       const sales = worker.role === 'sales';
       g.textAlign = sales ? 'right' : 'left';
       const x = worker.x * scale + ox + (sales ? -3 : 3), y = worker.y * scale + oy - .56 * scale;
-      const label = (sales ? 'SALES' : 'ADS') + (worker.meeting ? ' · VISIT' : '');
+      const label = sales ? 'SALES' : 'ADS';
       const width = g.measureText(label).width + 4;
       g.fillStyle = '#172520ed'; g.fillRect(sales ? x - width : x, y - 10, width, 12);
       g.fillStyle = staffColors[worker.role]; g.fillText(label, x + (sales ? -2 : 2), y - 1);

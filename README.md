@@ -4,13 +4,13 @@ A single-player software factory game. Build sellable products, decide how to fu
 
 ## Play on Windows
 
-Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.19.0/SoftwareFactorio-Setup-0.19.0-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
+Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.20.0/SoftwareFactorio-Setup-0.20.0-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
 
 The Windows installer is unsigned. Windows may show a publisher prompt.
 
 ## Play on an M1 MacBook Air
 
-On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.19.0/SoftwareFactorio-0.19.0-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
+On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.20.0/SoftwareFactorio-0.20.0-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
 
 This prototype is ad-hoc signed. If macOS asks for approval because Apple has not notarized it, try opening the app once, then choose **System Settings → Privacy & Security → Open Anyway**. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
 
@@ -41,7 +41,7 @@ Walk beside a **Prospect**, click its storefront, choose a live product and sele
 
 You can also spend $18 to advertise a live product within ten tiles. Ads generate interested leads at the next settlement. Until you hire a sales executive, each lead waits for you to visit and pitch the advertised product. A sales executive follows up outstanding leads at the next billing cycle. Converted businesses buy recurring seats that use the same hosting capacity and pricing as other subscriptions.
 
-Hire up to two executives of each kind at the **Team** desk. Watch for **SALES** in blue carrying a briefcase and **ADS** in coral carrying flyers. They walk from the office to open storefronts, stop to meet the business, then return. Sales prioritizes interested leads and advertising prioritizes active campaign prospects. Hover over an executive to see their destination. Each advertising executive costs $12 per cycle and adds 12 percentage points to the response chance. Each sales executive costs $16 per cycle and adds 15 points to the chance of closing an interested lead. A matching product starts at 72% response, versus 36% for other products. The base close chance is 62%.
+Hire up to two executives of each kind at the **Team** desk. Watch for **SALES** in blue carrying a briefcase and **ADS** in coral carrying flyers. They appear while walking between the office and open storefronts, then disappear indoors for meetings. Sales prioritizes interested leads and advertising prioritizes active campaign prospects. Hover over an executive to see their destination. Each advertising executive costs $12 per cycle and adds 12 percentage points to the response chance. Each sales executive costs $16 per cycle and adds 15 points to the chance of closing an interested lead. A matching product starts at 72% response, versus 36% for other products. The base close chance is 62%.
 
 Every 20–32 cycles a macroeconomic downturn can close 10–25% of active product customers, rounded to whole customers. A closed business stops buying seats. New prospects open over time, and organic customers gradually replace lost subscriptions. The office’s **Market** desk records campaign results and the latest downturn.
 

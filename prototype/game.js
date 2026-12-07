@@ -984,6 +984,7 @@
       if (cell && S.objectAt(s, cell.x, cell.y)?.id === id) commit(S.remove(s, id), 'salvage');
     }
     if (focusPlayer && !map) { view.x = s.player.x; view.y = s.player.y; }
+    const executives = visits.traveling;
     const cell = map ? null : cursor();
     let hover = '', validity = null;
     if (cell && S.terrain(cell.x, cell.y) !== 'edge') {
@@ -1003,10 +1004,10 @@
     }
     if (pointer && !tool && !releaseInHand) {
       const point = W.at(map || view, canvas.clientWidth, canvas.clientHeight, pointer.x, pointer.y);
-      const worker = visits.crew.find(w => Math.abs(w.x - point.x) < .34 && Math.abs(w.y - .16 - point.y) < .48);
+      const worker = executives.find(w => Math.abs(w.x - point.x) < .34 && Math.abs(w.y - .16 - point.y) < .48);
       if (worker) {
-        const destination = !worker.shop || worker.returning ? 'Office' : worker.shop.name + (worker.shop.product ? ' · Customer' : ' · Prospect');
-        hover = S.Market.roles[worker.role].name + ' · ' + (worker.meeting ? 'Visiting ' : '') + destination;
+        const destination = worker.returning ? 'Office' : worker.shop.name + (worker.shop.product ? ' · Customer' : ' · Prospect');
+        hover = S.Market.roles[worker.role].name + ' · ' + destination;
       }
     }
     if (lastHover !== hover) {
@@ -1015,7 +1016,7 @@
       lastHover = hover;
     }
     positionField();
-    W.draw(canvas, s, map || view, { map: Boolean(map), network: net, executives: visits.crew, view, facing, walkDistance, labels, deploying: !!releaseInHand, pointer: cell, tool, rotation, placement: validity });
+    W.draw(canvas, s, map || view, { map: Boolean(map), network: net, executives, view, facing, walkDistance, labels, deploying: !!releaseInHand, pointer: cell, tool, rotation, placement: validity });
     if (now > nextMini) {
       W.minimap(mini, s, canvas, view, net);
       updateLocation();
