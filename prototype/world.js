@@ -303,6 +303,27 @@
       g.beginPath(); g.moveTo(9, 25); g.lineTo(18, 7); g.lineTo(27, 25); g.stroke();
       g.fillStyle = '#b5c9bc'; g.fillRect(17, 5, 2, 19); g.fillRect(12, 10, 12, 2);
       dot(g, 18, 6, 2, online ? '#aef1d5' : '#b08376');
+    } else if (b.type === 'aicenter') {
+      // Two compute wings flank a glass atrium and its illuminated model display.
+      for (const x of [9, 77]) {
+        g.fillStyle = '#23353d'; g.fillRect(x, 16, 22, 72);
+        for (let y = 21; y < 82; y += 14) {
+          g.fillStyle = '#5a6979'; g.fillRect(x + 3, y, 16, 10);
+          g.fillStyle = online ? '#a6cbd5' : '#727b83'; g.fillRect(x + 5, y + 2, 9, 2);
+        }
+      }
+      dot(g, 54, 48, 25, '#acacc0'); dot(g, 54, 48, 22, '#263c4c');
+      const active = online && b.researchers > 0;
+      const phase = active && !reducedMotion.matches ? time : 0;
+      const nodes = [[44, 39], [62, 34], [69, 51], [54, 62], [40, 53]];
+      g.strokeStyle = online ? '#779ba8' : '#586675'; g.lineWidth = 1;
+      g.beginPath();
+      for (const [x, y] of nodes) { g.moveTo(54, 47); g.lineTo(x, y); }
+      g.stroke();
+      for (const [x, y] of nodes) dot(g, x, y, 2.5, online ? '#abbdde' : '#70808b');
+      dot(g, 54, 47, 3.5 + Math.sin(phase * 2), active ? '#d7b8ff' : '#8497a8');
+      g.fillStyle = '#786a94'; g.fillRect(39, 78, 30, 7);
+      g.fillStyle = '#344957'; g.fillRect(43, 85, 22, 10);
     } else if (b.type === 'robotfactory') {
       robotAssembly(g, width, height, online, time);
     } else if (b.type === 'launchpad') {

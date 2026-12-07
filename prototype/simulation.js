@@ -23,6 +23,7 @@
     vps: { name: 'VPS terminal', key: 3, w: 2, h: 1, price: 45, bill: 26, stage: 1, cpu: 52, color: '#71c2ef', detail: 'Rent 52 compute. The deposit is paid when placed.' },
     rack: { name: 'Colocation rack', key: 4, w: 2, h: 1, price: 320, bill: 32, stage: 4, cpu: 145, color: '#a5d180', detail: 'Own 145 compute in rented rack space.' },
     datacenter: { name: 'Data center', key: 5, w: 3, h: 2, price: 1150, bill: 110, stage: 5, cpu: 320, color: '#f4bc80', detail: '320 compute. Enables external hosting contracts.' },
+    aicenter: { name: 'AI research center', key: 'T', w: 3, h: 3, price: 8_000_000, bill: 25_000, color: '#baacf4', detail: 'Hire researchers here to develop superintelligence. All connected centers share progress.' },
     robotfactory: { name: 'Humanoid robot factory', key: 'H', w: 4, h: 3, price: 5_000_000, bill: 50_000, unitPrice: 150_000, color: '#76d4c0', detail: 'Assembles and sells one humanoid robot per connected billing cycle.' },
     launchpad: { name: 'Launch pad', key: 'P', w: 3, h: 3, price: 12000, bill: 45, stage: 8, color: '#e5aa83', detail: 'A reusable pad for orbital flights. Connect it to the office network.' },
     lab: { name: 'Test lab', key: 6, w: 2, h: 1, price: 75, bill: 5, stage: 2, dev: 1, color: '#f4a39c', detail: '+1 build work and reduces losses from incidents.' },
@@ -32,7 +33,14 @@
     solar: { name: 'Solar power station', key: 0, w: 2, h: 2, price: 2600, bill: 10, stage: 5, reputationCost: 0, color: '#f2ca79' }
   };
   const STATIONS = ['coal', 'gas', 'nuclear', 'solar'];
-  const BUILD = ['relay', 'studio', 'vps', 'rack', 'datacenter', 'lab', ...STATIONS, 'launchpad', 'robotfactory'];
+  const BUILD = ['relay', 'studio', 'vps', 'rack', 'datacenter', 'lab', ...STATIONS, 'launchpad', 'robotfactory', 'aicenter'];
+  const RESEARCHER_WAGE = 12_500, RESEARCHER_LIMIT = 4;
+  const AI_MILESTONES = [
+    { name: 'Reasoning prototype', points: 30 },
+    { name: 'General intelligence', points: 75 },
+    { name: 'Superintelligence', points: 120 }
+  ];
+  const RESEARCH_GOAL = AI_MILESTONES.at(-1).points;
   const PRODUCTS = {
     status: { name: 'Status Board', work: 5, demand: 25, growth: 4, max: 57, price: 2, cpu: 1, detail: 'Lightweight monitoring with a steady stream of customers.' },
     backup: { name: 'Backup Vault', work: 8, demand: 20, growth: 5, max: 52, price: 3, cpu: 2, detail: 'Higher paying accounts that each need two compute.' },
@@ -157,6 +165,8 @@
     s.version = SAVE;
     s.buildings[0].level ??= 0;
     s.market ??= Market.create(s.seed, s.cycle);
+    s.campaign.aiResearch ??= 0;
+    if (s.buildings.some(b => b.type === 'robotfactory' && !b.buildLeft)) Campaign.award(s.campaign, 'First robot factory');
     s.campaign.acquired ??= [];
     s.campaign.integration ??= null;
     if (s.campaign.lastRoundValue >= Campaign.dealThreshold) Campaign.award(s.campaign, 'Deal Room Open');
@@ -226,6 +236,7 @@
   }
 
   function buildLock(s, type) {
+    if (type === 'aicenter') return s.campaign.achievements.includes('First robot factory') ? '' : 'Finish construction of a humanoid robot factory to unlock AI research.';
     if (type === 'robotfactory') return roboticsAvailable(s) ? '' : 'Reach a $100M valuation through five cycles of profit or a closed funding round.';
     const stage = TYPES[type].stage;
     return s.stage < stage ? 'Unlocks at ' + STAGES[stage - 1].name + '.' : '';
@@ -255,6 +266,7 @@
     const check = placement(s, type, x, y, rotation);
     if (!check.ok) return check;
     const b = { id: s.nextId++, type, x, y, rotation, buildLeft: buildCycles(type) };
+    if (type === 'aicenter') b.researchers = 0;
     s.buildings.push(b);
     s.bank -= TYPES[type].price;
     let message = TYPES[type].name + ' construction started. Ready at cycle ' + (s.cycle + b.buildLeft) + '.';
@@ -297,7 +309,7 @@
 
   function stats(s) {
     const { online, grid } = network(s);
-    const result = { online, reputation: grid.reputation, vps: 0, rack: 0, dc: 0, dev: 4 + s.staff * 3, bills: s.staff * WAGE + s.market.advertising * Market.roles.advertising.wage + s.market.sales * Market.roles.sales.wage, labs: 0, studios: 0 };
+    const result = { online, reputation: grid.reputation, vps: 0, rack: 0, dc: 0, dev: 4 + s.staff * 3, bills: s.staff * WAGE + s.market.advertising * Market.roles.advertising.wage + s.market.sales * Market.roles.sales.wage, labs: 0, studios: 0, activeResearchers: 0, researchBills: 0 };
     for (const target of Campaign.targets) {
       if (!s.campaign.acquired.includes(target.id)) continue;
       result.bills += target.costs;
@@ -307,6 +319,12 @@
       if (b.buildLeft) continue;
       const t = TYPES[b.type];
       result.bills += t.bill || 0;
+      if (b.type === 'aicenter') {
+        const payroll = b.researchers * RESEARCHER_WAGE;
+        result.bills += payroll;
+        result.researchBills += t.bill + payroll;
+        if (online.has(b.id)) result.activeResearchers += b.researchers;
+      }
       if (!online.has(b.id)) continue;
       if (b.type === 'vps') result.vps += t.cpu;
       if (b.type === 'rack') result.rack += t.cpu;
@@ -429,6 +447,39 @@
     log(s, 'Developer hired. +3 work and $48 payroll per cycle.');
     return ok('Developer hired.');
   }
+
+  function staffResearchCenter(s, id, change) {
+    const b = s.buildings.find(b => b.id === id);
+    if (b?.type !== 'aicenter' || b.buildLeft || !nearBuilding(s, b)) return fail('Walk up to a completed AI research center to manage researchers.');
+    if (change === -1 && b.researchers > 0) {
+      b.researchers--;
+      return ok('Researcher released. Company research progress is saved.');
+    }
+    if (change !== 1 || b.researchers >= RESEARCHER_LIMIT || s.campaign.aiResearch >= RESEARCH_GOAL) return fail('No research position is available.');
+    const st = stats(s);
+    if (!st.online.has(id)) return fail('Connect the center to the office network to hire.');
+    if (s.bank < st.bills + RESEARCHER_WAGE) return fail('Keep enough cash to cover the next operating bills and the researcher’s wage.');
+    b.researchers++;
+    return ok('Researcher hired. Work begins on the next billing cycle.');
+  }
+
+  function advanceAIResearch(s, work) {
+    const before = s.campaign.aiResearch;
+    if (!work || before >= RESEARCH_GOAL) return;
+    const points = s.campaign.aiResearch = Math.min(before + work, RESEARCH_GOAL);
+    for (const milestone of AI_MILESTONES) {
+      if (before < milestone.points && points >= milestone.points) {
+        Campaign.award(s.campaign, milestone.name);
+        log(s, milestone.name + ' achieved by the AI research team.');
+      }
+    }
+    if (points === RESEARCH_GOAL) {
+      for (const b of s.buildings) if (b.type === 'aicenter') b.researchers = 0;
+      log(s, 'Research contracts fulfilled. Connected humanoid factories now ship two robots per cycle.');
+    }
+  }
+
+  function robotsPerCycle(s) { return s.campaign.aiResearch >= RESEARCH_GOAL ? 2 : 1; }
 
   function buyCredits(s) {
     if (s.stage < 2 || s.bank < stats(s).bills + CREDIT_COST) return fail('Keep enough cash for current bills and the $30 AI credit pack.');
@@ -643,11 +694,15 @@
 
     const factories = s.buildings.filter(b => b.type === 'robotfactory' && base.online.has(b.id));
     if (factories.length) {
-      const revenue = factories.length * TYPES.robotfactory.unitPrice;
-      for (const factory of factories) factory.shipped = (factory.shipped || 0) + 1;
+      const perFactory = robotsPerCycle(s), units = factories.length * perFactory;
+      const revenue = units * TYPES.robotfactory.unitPrice;
+      for (const factory of factories) factory.shipped = (factory.shipped || 0) + perFactory;
       income += revenue;
-      rows.push({ name: 'Humanoid robot sales', detail: factories.length + ' shipped', value: revenue });
+      rows.push({ name: 'Humanoid robot sales', detail: units + ' shipped', value: revenue });
     }
+
+    if (base.researchBills) rows.push({ name: 'AI research', detail: 'Center upkeep and researcher payroll', value: -base.researchBills });
+    advanceAIResearch(s, base.activeResearchers);
 
     const expansion = s.stage >= 6 ? Campaign.settle(s, base, cap.dc, rows) : { income: 0, bills: 0, threeRegions: false };
     income += expansion.income;
@@ -694,7 +749,12 @@
     for (const b of s.buildings) {
       if (!b.buildLeft) continue;
       b.buildLeft--;
-      if (!b.buildLeft) log(s, TYPES[b.type].name + ' construction finished at ' + b.x + ', ' + b.y + '.');
+      if (b.buildLeft) continue;
+      log(s, TYPES[b.type].name + ' construction finished at ' + b.x + ', ' + b.y + '.');
+      if (b.type === 'robotfactory' && !s.campaign.achievements.includes('First robot factory')) {
+        Campaign.award(s.campaign, 'First robot factory');
+        log(s, 'AI research centers are now available in Build (T).');
+      }
     }
     if (s.cycle >= s.nextEvent && s.stage >= 2) {
       const eligible = ['flood'];
@@ -722,6 +782,7 @@
     Geography, WAGE, CREDIT_COST, SAVE, clamp, terrain, dimensions, objectAt, network, create, stats, demand, buildLock, placement,
     build, buildCycles, remove, rotate, commission, startProduct, deploy, isDeploymentHost, price, sign, hire, buyCredits, makePitch, takePitch,
     nearOffice, nearBuilding, interactionRange: proximity.range, officeResponseRange: proximity.range, resolve, closeCycle, log, restore, startUpdate, setPolicy, supported, releaseAccess, valuation, jobWork, AI_WORK_LIMIT,
+    staffResearchCenter, AI_MILESTONES, RESEARCH_GOAL, RESEARCHER_WAGE, RESEARCHER_LIMIT, robotsPerCycle,
     AUTO_SHIP, AUTO_BUILD, RELEASE_INTERVAL, SUPPORT_WINDOW };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SoftwareFactorio = api;

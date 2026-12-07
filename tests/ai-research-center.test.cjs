@@ -1,0 +1,75 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const S = require('../prototype/simulation');
+
+const company = () => Object.assign(S.create(42), { bank: 40_000_000, stage: 2, nextEvent: 1e6 });
+function cycles(s, count) { for (let i = 0; i < count; i++) S.closeCycle(s); }
+const reload = s => S.restore(JSON.parse(JSON.stringify(s)));
+
+test('finishing the first factory permanently unlocks research, including from existing saves', () => {
+  let s = company();
+  s.campaign.lastRoundValue = 100_000_000;
+  assert.ok(S.build(s, 'robotfactory', 36, 28).ok);
+  cycles(s, S.buildCycles('robotfactory') - 1);
+  assert.match(S.build(s, 'aicenter', 41, 31).message, /Finish construction/);
+  S.closeCycle(s);
+  delete s.campaign.aiResearch;
+  s.campaign.achievements = [];
+  s = reload(s);
+  assert.equal(s.campaign.aiResearch, 0);
+  assert.ok(S.remove(s, s.buildings[1].id).ok);
+  assert.equal(S.buildLock(reload(s), 'aicenter'), '');
+  assert.ok(S.build(s, 'aicenter', 41, 31).ok);
+  const center = s.buildings.at(-1);
+  assert.equal(center.buildLeft, 28);
+  assert.equal(S.staffResearchCenter(s, center.id, 1).ok, false);
+  cycles(s, 28);
+  assert.equal(s.campaign.aiResearch, 0);
+  s.bank = S.stats(s).bills + S.RESEARCHER_WAGE - 1;
+  assert.equal(S.staffResearchCenter(s, center.id, 1).ok, false);
+  s.bank++;
+  assert.ok(S.staffResearchCenter(s, center.id, 1).ok);
+  S.closeCycle(s);
+  assert.equal(s.bank, 0);
+  assert.equal(s.campaign.aiResearch, 1);
+});
+
+test('research is shared, requires connectivity and local staff management, and resolves once', () => {
+  let s = company();
+  s.buildings.push({ id: s.nextId++, type: 'robotfactory', x: 36, y: 28, rotation: 0 });
+  s = reload(s);
+  assert.ok(S.build(s, 'aicenter', 41, 31).ok);
+  assert.ok(S.build(s, 'aicenter', 43, 27).ok);
+  cycles(s, 28);
+  const first = 2, second = 3;
+  for (let i = 0; i < S.RESEARCHER_LIMIT; i++) assert.ok(S.staffResearchCenter(s, first, 1).ok);
+  assert.equal(S.staffResearchCenter(s, first, 1).ok, false);
+  assert.equal(S.staffResearchCenter(s, second, 1).ok, false);
+  s.player = {x: 43.5, y: 30.5};
+  assert.ok(S.staffResearchCenter(s, second, 1).ok);
+  cycles(s, 6);
+  assert.equal(s.campaign.aiResearch, 30);
+  assert.ok(s.campaign.achievements.includes('Reasoning prototype'));
+  s = reload(s);
+  const remote = s.buildings.find(b => b.id === second);
+  remote.x = 70;
+  S.closeCycle(s);
+  assert.equal(s.campaign.aiResearch, 34);
+  assert.equal(s.expense, 50_000 + 2 * 25_000 + 5 * 12_500);
+  s.player = {x: 70.5, y: 30.5};
+  assert.equal(S.staffResearchCenter(s, second, 1).ok, false);
+  assert.ok(S.staffResearchCenter(s, second, -1).ok);
+  assert.ok(S.remove(s, second).ok);
+  cycles(s, 22);
+  assert.equal(s.campaign.aiResearch, 120);
+  assert.equal(s.buildings.find(b => b.id === first).researchers, 0);
+  assert.equal(s.income, 150_000);
+  s = reload(s);
+  S.closeCycle(s);
+  assert.equal(s.income, 300_000);
+  assert.equal(s.expense, 75_000);
+  assert.equal(s.campaign.aiResearch, 120);
+  assert.equal(s.campaign.achievements.filter(a => a === 'Superintelligence').length, 1);
+  s.player = {x: 40.5, y: 31.5};
+  assert.equal(S.staffResearchCenter(s, first, 1).ok, false);
+});

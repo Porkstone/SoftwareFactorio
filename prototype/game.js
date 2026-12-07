@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const canvas = $('world'), panel = $('panel'), mini = $('mini');
   const SAVE_KEY = 'software-factorio-prototype-v1';
-  const SYMBOLS = { relay: '✛', studio: '⌘', vps: '▤', rack: '▥', datacenter: '▦', lab: '◇', coal: '▰', gas: '♨', nuclear: '☢', solar: '☀', launchpad: '▲', robotfactory: '⚙' };
+  const SYMBOLS = { relay: '✛', studio: '⌘', vps: '▤', rack: '▥', datacenter: '▦', lab: '◇', coal: '▰', gas: '♨', nuclear: '☢', solar: '☀', launchpad: '▲', robotfactory: '⚙', aicenter: '✧' };
   const DURATION = 28;
   const visits = window.ExecutiveVisits.create();
   let s = load() || S.create(), net = S.network(s);
@@ -87,6 +87,7 @@
 
   function equipmentDetail(type) {
     const spec = S.TYPES[type];
+    if (type === 'robotfactory' && S.robotsPerCycle(s) === 2) return 'Superintelligence enables two robot shipments per connected billing cycle.';
     if (!S.STATIONS.includes(type)) return spec.detail;
     return 'Powers one additional data center. ' + (spec.reputationCost ? '−' + spec.reputationCost + ' business reputation while online.' : 'No reputation penalty.');
   }
@@ -371,6 +372,23 @@
         button('credits', 'Buy 3 AI credits · $30'), button('ai', s.ai ? 'AI enabled' : 'AI paused', s.ai ? 'active-filter' : ''))) + executives : '';
   }
 
+  function researchDesk(b, st) {
+    const points = s.campaign.aiResearch, next = S.AI_MILESTONES.find(m => points < m.points);
+    if (!next) return card('Superintelligence achieved', paragraph('Research contracts are complete. Each connected humanoid robot factory now ships two robots per cycle.'));
+    const connected = st.online.has(b.id);
+    const progress = paragraph('Next milestone · ' + next.name + ' at ' + next.points + ' points.') +
+      paragraph(points + ' / ' + S.RESEARCH_GOAL + ' research points · +' + st.activeResearchers + ' per cycle company-wide.') +
+      '<progress aria-label="Superintelligence research" value="' + points + '" max="' + S.RESEARCH_GOAL + '"></progress>';
+    const payrollReserve = st.bills + S.RESEARCHER_WAGE;
+    const hiring = paragraph(b.researchers + ' / ' + S.RESEARCHER_LIMIT + ' researchers here · ' + dollars(S.RESEARCHER_WAGE) + ' per researcher per cycle.') +
+      paragraph(connected ? 'Each researcher contributes one point per cycle. Contracts end when the project is complete.' :
+        'Reconnect the office network to resume research. Staff remain on payroll while offline.') +
+      (connected && b.researchers < S.RESEARCHER_LIMIT && s.bank < payrollReserve ? paragraph('Keep ' + dollars(payrollReserve) + ' in the bank to cover the next bills and hire.') : '') +
+      actions(button('hire-researcher', 'Hire researcher', '', !connected || b.researchers >= S.RESEARCHER_LIMIT || s.bank < payrollReserve),
+        button('release-researcher', 'Release researcher', '', !b.researchers));
+    return card('Superintelligence program', progress + paragraph('At completion, humanoid factories double their output.')) + card('Research team', hiring);
+  }
+
   function accounts() {
     const entries = s.last?.rows.map(row => '<li><span class="tag">' + dollars(row.value) + '</span><span>' + escape(row.name + ' · ' + row.detail) + '</span></li>').join('');
     return card('Company accounts', paragraph('Founder ownership ' + s.founder.toFixed(1) + '% · ' + s.rounds + ' funding rounds') +
@@ -384,6 +402,7 @@
     if (b.type === 'lab') return ['Automation'];
     if (b.type === 'launchpad') return ['Orbit'];
     if (b.type === 'robotfactory') return ['Production'];
+    if (b.type === 'aicenter') return ['Research'];
     if (S.TYPES[b.type].cpu) return ['Deploy', 'Network', ...(b.type === 'datacenter' ? ['Power', ...(s.stage >= 6 ? ['Regions'] : []), ...(s.stage === 8 ? ['Orbit'] : [])] : [])];
     if (b.type === 'relay') return ['Network', ...(s.incident ? ['Incident'] : [])];
     return ['Power'];
@@ -431,6 +450,7 @@
   function facilityBody(b, st) {
     if (b.type === 'business') return shopDesk(b);
     if (b.buildLeft) return paragraph('Construction finishes in ' + cycles(b.buildLeft) + '.');
+    if (b.type === 'aicenter') return researchDesk(b, st);
     if (!net.online.has(b.id)) return paragraph(net.grid.unpowered.has(b.id) ?
       'Build and connect a power station to bring this data center online.' : 'Connect this facility to the office using network relays.') + (b.type === 'datacenter' ? powerCard() : '');
     switch (siteSection) {
@@ -445,9 +465,9 @@
       case 'Network': return hosting(st);
       case 'Power': return powerCard();
       case 'Regions': return cloudConsole(st);
-      case 'Production': return card('Assembly line', paragraph('Ships one humanoid robot each billing cycle while connected.') +
+      case 'Production': return card('Assembly line', paragraph('Ships ' + S.robotsPerCycle(s) + ' humanoid ' + (S.robotsPerCycle(s) === 1 ? 'robot' : 'robots') + ' each connected billing cycle.') +
         paragraph('Sale price ' + dollars(S.TYPES.robotfactory.unitPrice) + ' · Factory upkeep ' + dollars(S.TYPES.robotfactory.bill) + '/cycle.') +
-        paragraph('Robots shipped from this factory · ' + (b.shipped || 0)));
+        paragraph('Robots shipped from this factory · ' + (b.shipped || 0)) + buildButton('aicenter', 'Place AI research center · ' + dollars(S.TYPES.aicenter.price)));
       case 'Orbit': return orbitalConsole(b.type === 'launchpad');
     }
   }
@@ -570,7 +590,7 @@
     $('pause').setAttribute('aria-label', running ? 'Pause billing clock' : 'Start billing clock');
     $('speed').textContent = speed + '×';
     for (const tab of $('tabs').querySelectorAll('button')) tab.setAttribute('aria-selected', tab.dataset.action === 'tab:' + opened);
-    $('hotbar').innerHTML = S.BUILD.filter(type => (!S.STATIONS.includes(type) && !['launchpad', 'robotfactory'].includes(type)) || !S.buildLock(s, type)).map(type => {
+    $('hotbar').innerHTML = S.BUILD.filter(type => (!S.STATIONS.includes(type) && !['launchpad', 'robotfactory', 'aicenter'].includes(type)) || !S.buildLock(s, type)).map(type => {
       const spec = S.TYPES[type], locked = S.buildLock(s, type);
       return '<button class="slot type-' + type + (locked ? ' locked' : '') + (tool === type ? ' active' : '') +
         '" data-action="equip:' + type + '" aria-pressed="' + (tool === type) + '" aria-label="' + escape(spec.name) +
@@ -618,6 +638,8 @@
         elapsed -= DURATION;
         const wasComplete = s.complete;
         const previousDeployments = s.deployments, previousIncident = s.incident;
+        const researchBefore = s.campaign.aiResearch;
+        const researchLocked = !!S.buildLock(s, 'aicenter');
         const { launchedPayload, newCustomers } = S.closeCycle(s);
         if (launchedPayload) window.GameAudio.play('launch');
         else if (s.incident && s.incident !== previousIncident) window.GameAudio.play('incident');
@@ -643,6 +665,10 @@
         } else if (s.market.lastCampaign?.cycle === s.cycle - 1) {
           const won = s.market.lastCampaign.won.length;
           toast('Campaign complete · ' + won + (won === 1 ? ' new business customer.' : ' new business customers.'));
+        } else if (researchBefore < S.RESEARCH_GOAL && s.campaign.aiResearch === S.RESEARCH_GOAL) {
+          toast('Superintelligence achieved. Humanoid factories now ship two robots per cycle.');
+        } else if (researchLocked && !S.buildLock(s, 'aicenter')) {
+          toast('Humanoid factory complete. Build an AI research center with T.');
         } else if (s.incident) toast(S.EVENTS[s.incident.id].title + ' · respond near the office before the next bill.', false);
       }
     }
@@ -750,6 +776,8 @@
       case 'priority':
         s.preferred = arg;
         return commit({ ok: true, message: arg === 'owned' ? 'Owned infrastructure gets first priority.' : 'Rented capacity gets first priority.' });
+      case 'hire-researcher': return commit(S.staffResearchCenter(s, picked, 1));
+      case 'release-researcher': return commit(S.staffResearchCenter(s, picked, -1));
       case 'hire': return commit(S.hire(s));
       case 'reduce':
         if (s.staff > 0) { s.staff--; return commit({ ok: true, message: 'Developer released before the next cycle.' }); }
@@ -865,7 +893,7 @@
       return;
     }
     if (event.repeat) return;
-    if (event.code.startsWith('Digit') || ['KeyP', 'KeyH'].includes(event.code)) {
+    if (event.code.startsWith('Digit') || ['KeyP', 'KeyH', 'KeyT'].includes(event.code)) {
       const key = event.code.startsWith('Key') ? event.code.slice(3) : Number(event.code.slice(5));
       const type = S.BUILD.find(id => S.TYPES[id].key === key);
       if (type) { event.preventDefault(); equip(type); }

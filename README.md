@@ -4,13 +4,13 @@ A single-player software factory game. Build sellable products, decide how to fu
 
 ## Play on Windows
 
-Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.17.0/SoftwareFactorio-Setup-0.17.0-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
+Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.18.0/SoftwareFactorio-Setup-0.18.0-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
 
 The Windows installer is unsigned. Windows may show a publisher prompt.
 
 ## Play on an M1 MacBook Air
 
-On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.17.0/SoftwareFactorio-0.17.0-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
+On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.18.0/SoftwareFactorio-0.18.0-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
 
 This prototype is ad-hoc signed. If macOS asks for approval because Apple has not notarized it, try opening the app once, then choose **System Settings → Privacy & Security → Open Anyway**. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
 
@@ -102,6 +102,8 @@ Growth, release work, salaries, and incident effects settle once per cycle. A pr
 - **Campaign victory.** Earn positive orbital profit after operating costs and replacement savings for three consecutive cycles, including a paid orbital contract in that run. The terrestrial business can finance expansion but cannot satisfy the orbital profit target. Keep playing to expand either fleet after victory.
 
 **Humanoid manufacturing.** Reach a $100 million valuation through five-cycle operating profit or a completed funding round to permanently unlock the humanoid robot factory. Press **H** or select it in **Build**. Each 4×3 factory costs $5 million and takes 27 billing cycles to build. Once connected, it automatically ships one robot per cycle for $150,000. A completed factory costs $50,000 per cycle to maintain, including while disconnected. Visit the factory to check its lifetime shipments.
+
+**AI research.** Finish your first humanoid robot factory to permanently unlock the AI research center. Press **T** or select it at the factory. Construction costs $8 million, occupies 3×3 tiles and takes 28 billing cycles. Walk up to a completed, connected center to hire up to four researchers at $12,500 each per cycle. Each online researcher contributes one point per cycle to a shared program. The milestones are a reasoning prototype at 30 points, general intelligence at 75, and superintelligence at 120. Completing the program ends the research contracts and doubles robot shipments starting the following cycle. Each completed center costs $25,000 per cycle to maintain. Disconnected centers retain their staff on payroll, and you can visit them to release researchers.
 
 **Mergers and acquisitions.** A funding round that values your company at $100 million or more opens the Finance desk’s deal room at the office. Buy a target with cash to retain your stake or issue shares in a stock merger to preserve cash. One integration can run at a time. Once it finishes, the subsidiary contributes revenue and expenses each cycle. Kiln Build Systems also adds engineering capacity. Deals remain available after an IPO.
 

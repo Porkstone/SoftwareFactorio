@@ -49,7 +49,7 @@
     return { standby: false, reserved: false, drill: false, fleet: 1, expansion: 0, cloudRun: 0,
       tech: [], tested: false, hangar: 0, mission: null, modules: 0, survey: 0, serviceAge: 0, battery: 0, pilot: false,
       customer: false, fallback: false, reserve: 0, orbitRun: 0, paidRun: 0, achievements: [],
-      lastRoundValue: 0, listed: false, acquired: [], integration: null };
+      aiResearch: 0, lastRoundValue: 0, listed: false, acquired: [], integration: null };
   }
 
   function award(c, name) {
