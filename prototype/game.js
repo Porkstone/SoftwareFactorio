@@ -340,7 +340,7 @@
             button('campaign:merge:' + target.id, 'Merge · issue ' + (share * 100).toFixed(2) + '% equity', '', !!c.integration));
       }
       return '<div class="offer"><strong>' + escape(target.name) + '</strong>' + paragraph(target.business + ' · ' + dollars(target.revenue) +
-        ' revenue and ' + dollars(target.costs) + ' costs per cycle' + (target.dev ? ' · +' + target.dev + ' development work per cycle' : '') + '.') + terms + '</div>';
+        ' revenue and ' + dollars(target.costs) + ' costs per cycle' + (target.dev ? ' · +' + target.dev + ' development work per cycle' : '') + '.') + terms + button('locate-deal:' + target.id, 'Locate on map') + '</div>';
     });
     return card('Mergers and acquisitions', paragraph('Buy a company with cash or merge by issuing shares at your last round’s market cap of ' +
       dollars(Math.round(c.lastRoundValue)) + '. Each company brings its own customers and infrastructure after integration.') + offers.join(''));
@@ -731,6 +731,14 @@
       }
       case 'tab': return tab(arg);
       case 'equip': return equip(arg);
+      case 'locate-deal': {
+        const target = S.Campaign.targets.find(t => t.id === arg);
+        if (!target || !S.Campaign.dealsOpen(s.campaign)) return;
+        if (!map) toggleMap();
+        map.x = target.x + .5; map.y = target.y + .5;
+        map.zoom = Math.max(map.zoom, 10);
+        return;
+      }
       case 'map': return toggleMap();
       case 'clear-waypoint': s.waypoint = null; updateLocation(); return save();
       case 'home': return home();
@@ -855,7 +863,8 @@
     mapDrag = null;
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
     if (!dragged && pointer) {
-      const cell = cursor(map);
+      const target = W.targetAtPointer(pointer.x, pointer.y);
+      const cell = target || cursor(map);
       if (S.terrain(cell.x, cell.y) === 'edge') return;
       if (event.shiftKey) {
         s.waypoint = {x: cell.x, y: cell.y};
@@ -866,6 +875,7 @@
       view.x = cell.x + 0.5; view.y = cell.y + 0.5;
       toggleMap();
       chooseSite(S.objectAt(s, cell.x, cell.y));
+      if (target) toast(target.name + ' · Manage deals at your office Finance desk.');
     }
   });
   canvas.addEventListener('pointercancel', () => { mining = null; mapDrag = null; });

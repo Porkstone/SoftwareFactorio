@@ -4,13 +4,13 @@ A single-player software factory game. Build sellable products, decide how to fu
 
 ## Play on Windows
 
-Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.18.0/SoftwareFactorio-Setup-0.18.0-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
+Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.19.0/SoftwareFactorio-Setup-0.19.0-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
 
 The Windows installer is unsigned. Windows may show a publisher prompt.
 
 ## Play on an M1 MacBook Air
 
-On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.18.0/SoftwareFactorio-0.18.0-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
+On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.19.0/SoftwareFactorio-0.19.0-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
 
 This prototype is ad-hoc signed. If macOS asks for approval because Apple has not notarized it, try opening the app once, then choose **System Settings → Privacy & Security → Open Anyway**. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
 
@@ -105,7 +105,7 @@ Growth, release work, salaries, and incident effects settle once per cycle. A pr
 
 **AI research.** Finish your first humanoid robot factory to permanently unlock the AI research center. Press **T** or select it at the factory. Construction costs $8 million, occupies 3×3 tiles and takes 28 billing cycles. Walk up to a completed, connected center to hire up to four researchers at $12,500 each per cycle. Each online researcher contributes one point per cycle to a shared program. The milestones are a reasoning prototype at 30 points, general intelligence at 75, and superintelligence at 120. Completing the program ends the research contracts and doubles robot shipments starting the following cycle. Each completed center costs $25,000 per cycle to maintain. Disconnected centers retain their staff on payroll, and you can visit them to release researchers.
 
-**Mergers and acquisitions.** A funding round that values your company at $100 million or more opens the Finance desk’s deal room at the office. Buy a target with cash to retain your stake or issue shares in a stock merger to preserve cash. One integration can run at a time. Once it finishes, the subsidiary contributes revenue and expenses each cycle. Kiln Build Systems also adds engineering capacity. Deals remain available after an IPO.
+**Mergers and acquisitions.** A funding round that values your company at $100 million or more opens the Finance desk’s deal room at the office. Press **Tab** to find **Harbor Backup** at Tidewater Port and **Kiln Build Systems** at Switchyard. Click a company label to inspect the site, or Shift-click it to pin a waypoint. Each marker shows the current deal status. The Finance desk also has a **Locate on map** button for each company. Buy a target with cash to retain your stake or issue shares in a stock merger to preserve cash. One integration can run at a time. Once it finishes, the subsidiary contributes revenue and expenses each cycle. Kiln Build Systems also adds engineering capacity. Deals remain available after an IPO.
 
 **Optional IPO.** Close at least three private rounds, record three consecutive profitable cycles, and close a round at a post-money market cap strictly above $1 billion. At hyperscale, doubling the latest round’s valuation opens another pitch within the same stage. Listing costs $1 million and adds $100,000 in reporting costs per cycle. Sell 10% or 20% public equity. Founders without a majority need five profitable cycles for shareholder approval.
 

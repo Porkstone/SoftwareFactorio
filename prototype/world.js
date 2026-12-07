@@ -546,6 +546,50 @@
     }
   }
 
+  const mapTargetHits = [];
+  function targetAtPointer(x, y) {
+    return mapTargetHits.find(box => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom)?.target;
+  }
+
+  function dealMarker(c, target) {
+    if (c.acquired.includes(target.id)) return { label: 'Subsidiary', color: '#a5dbb4' };
+    if (c.integration?.id === target.id) {
+      const left = c.integration.left;
+      return { label: 'Integrating · ' + left + (left === 1 ? ' cycle' : ' cycles'), color: '#ffcd86' };
+    }
+    return { label: 'Acquisition target', color: '#dab7ff' };
+  }
+
+  function dealDiamond(g, x, y, radius, color) {
+    g.beginPath();
+    g.moveTo(x, y - radius); g.lineTo(x + radius, y);
+    g.lineTo(x, y + radius); g.lineTo(x - radius, y); g.closePath();
+    g.fillStyle = color; g.fill();
+    g.strokeStyle = '#263339'; g.lineWidth = 1.5; g.stroke();
+  }
+
+  function drawDealMarkers(g, c, scale, ox, oy, w, h, map, showNames) {
+    if (!S.Campaign.dealsOpen(c)) return;
+    g.save();
+    g.font = '600 11px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const target of S.Campaign.targets) {
+      const x = (target.x + .5) * scale + ox, y = (target.y + .5) * scale + oy;
+      if (x < 0 || x > w || y < 0 || y > h) continue;
+      const { label, color } = dealMarker(c, target);
+      dealDiamond(g, x, y, 6, color);
+      if (!map && !showNames) continue;
+      const half = Math.ceil(Math.max(g.measureText(target.name).width, g.measureText(label).width) / 2) + 6;
+      const cx = S.clamp(x, half, w - half), top = y < 38 ? y + 6 : y - 36;
+      g.fillStyle = '#172426f5'; g.fillRect(cx - half, top, half * 2, 30);
+      g.fillStyle = color; g.fillRect(cx - half, top, 2, 30);
+      g.fillStyle = '#f6f1fb'; g.fillText(target.name, cx, top + 9);
+      g.fillStyle = color; g.fillText(label, cx, top + 22);
+      if (map) mapTargetHits.push({ target, left: Math.min(cx - half, x - 6), right: Math.max(cx + half, x + 6),
+        top: Math.min(top, y - 6), bottom: Math.max(top + 30, y + 6) });
+    }
+    g.restore();
+  }
+
   function draw(canvas, s, camera, options) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
@@ -632,6 +676,8 @@
     }
     g.restore();
 
+    mapTargetHits.length = 0;
+    drawDealMarkers(g, s.campaign, scale, ox, oy, w, h, options.map, options.labels);
     if (options.map) {
       g.font = '600 11px monospace'; g.textBaseline = 'middle';
       if (s.stage >= 6) {
@@ -643,6 +689,7 @@
         const name = mark.name.toUpperCase();
         const dx = mark.x * scale + ox, dy = mark.y * scale + oy;
         const half = g.measureText(name).width / 2 + 4;
+        if (mapTargetHits.some(box => dx + half >= box.left && dx - half <= box.right && dy + 7 >= box.top && dy - 7 <= box.bottom)) continue;
         if (labels.some(label => Math.abs(dx - label.x) < half + label.half && Math.abs(dy - label.y) < 16)) continue;
         labels.push({x: dx, y: dy, half});
         g.fillStyle = '#152522ea'; g.fillRect(dx - half, dy - 7, half * 2, 14);
@@ -712,11 +759,14 @@
       dot(g, x * scale + ox, y * scale + oy, 2.5, b.buildLeft ? '#f3c476' : b.type === 'office' ? officeTrim[b.level] : net.online.has(b.id) ? S.TYPES[b.type].color : '#d48579');
     }
     for (const b of s.market.businesses) dot(g, (b.x+.5)*scale+ox, (b.y+.5)*scale+oy, 2.5, b.closedAt ? '#898e89' : b.product ? '#80dfa4' : '#ffb86e');
+    if (S.Campaign.dealsOpen(s.campaign)) {
+      for (const target of S.Campaign.targets) dealDiamond(g, (target.x + .5) * scale + ox, (target.y + .5) * scale + oy, 5, dealMarker(s.campaign, target).color);
+    }
     const vw = field.clientWidth / view.zoom * scale, vh = field.clientHeight / view.zoom * scale;
     g.strokeStyle = '#edf5d4b0';
     g.strokeRect(view.x * scale + ox - vw / 2, view.y * scale + oy - vh / 2, vw, vh);
     dot(g, s.player.x * scale + ox, s.player.y * scale + oy, 3, '#f5ffe4');
   }
 
-  root.SoftwareWorld = { TILE, at, fit, draw, minimap, showSales, clearSales };
+  root.SoftwareWorld = { TILE, at, fit, draw, minimap, targetAtPointer, showSales, clearSales };
 })(globalThis);

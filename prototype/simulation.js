@@ -536,7 +536,7 @@
     s.campaign.lastRoundValue = offer.preMoney === undefined ? offer.cash * 100 / offer.share : offer.preMoney + offer.cash;
     if (s.campaign.lastRoundValue >= Campaign.dealThreshold && !s.campaign.achievements.includes('Deal Room Open')) {
       Campaign.award(s.campaign, 'Deal Room Open');
-      log(s, 'The company reached a $100M market cap. Mergers and acquisitions are open at the office finance desk.');
+      log(s, 'The company reached a $100M market cap. Acquisition targets are marked on the world map. Open Finance at the office to make a deal.');
     }
     if (s.rounds === 2) Campaign.award(s.campaign, 'Three Rounds In');
     s.rounds++; s.lastPitch = s.cycle; s.raiseStage = s.stage;

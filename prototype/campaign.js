@@ -19,8 +19,8 @@
   const fail = message => ({ ok: false, message });
   const dealThreshold = 100_000_000;
   const targets = [
-    { id: 'harbor', name: 'Harbor Backup', business: 'Enterprise backup subscriptions', price: 6_000_000, cycles: 3, revenue: 440_000, costs: 180_000, dev: 0 },
-    { id: 'kiln', name: 'Kiln Build Systems', business: 'Build tools and an engineering team', price: 10_000_000, cycles: 4, revenue: 650_000, costs: 310_000, dev: 4 }
+    { id: 'harbor', name: 'Harbor Backup', x: 133, y: 89, business: 'Enterprise backup subscriptions', price: 6_000_000, cycles: 3, revenue: 440_000, costs: 180_000, dev: 0 },
+    { id: 'kiln', name: 'Kiln Build Systems', x: 113, y: 21, business: 'Build tools and an engineering team', price: 10_000_000, cycles: 4, revenue: 650_000, costs: 310_000, dev: 4 }
   ];
 
   function dealsOpen(c) {
