@@ -23,6 +23,7 @@
     vps: { name: 'VPS terminal', key: 3, w: 2, h: 1, price: 45, bill: 26, stage: 1, cpu: 52, color: '#71c2ef', detail: 'Rent 52 compute. The deposit is paid when placed.' },
     rack: { name: 'Colocation rack', key: 4, w: 2, h: 1, price: 320, bill: 32, stage: 4, cpu: 145, color: '#a5d180', detail: 'Own 145 compute in rented rack space.' },
     datacenter: { name: 'Data center', key: 5, w: 3, h: 2, price: 1150, bill: 110, stage: 5, cpu: 320, color: '#f4bc80', detail: '320 compute. Enables external hosting contracts.' },
+    robotfactory: { name: 'Humanoid robot factory', key: 'H', w: 4, h: 3, price: 5_000_000, bill: 50_000, unitPrice: 150_000, color: '#76d4c0', detail: 'Assembles and sells one humanoid robot per connected billing cycle.' },
     launchpad: { name: 'Launch pad', key: 'P', w: 3, h: 3, price: 12000, bill: 45, stage: 8, color: '#e5aa83', detail: 'A reusable pad for orbital flights. Connect it to the office network.' },
     lab: { name: 'Test lab', key: 6, w: 2, h: 1, price: 75, bill: 5, stage: 2, dev: 1, color: '#f4a39c', detail: '+1 build work and reduces losses from incidents.' },
     coal: { name: 'Coal power station', key: 7, w: 2, h: 2, price: 600, bill: 85, stage: 5, reputationCost: 15, color: '#cea080' },
@@ -31,7 +32,7 @@
     solar: { name: 'Solar power station', key: 0, w: 2, h: 2, price: 2600, bill: 10, stage: 5, reputationCost: 0, color: '#f2ca79' }
   };
   const STATIONS = ['coal', 'gas', 'nuclear', 'solar'];
-  const BUILD = ['relay', 'studio', 'vps', 'rack', 'datacenter', 'lab', ...STATIONS, 'launchpad'];
+  const BUILD = ['relay', 'studio', 'vps', 'rack', 'datacenter', 'lab', ...STATIONS, 'launchpad', 'robotfactory'];
   const PRODUCTS = {
     status: { name: 'Status Board', work: 5, demand: 25, growth: 4, max: 57, price: 2, cpu: 1, detail: 'Lightweight monitoring with a steady stream of customers.' },
     backup: { name: 'Backup Vault', work: 8, demand: 20, growth: 5, max: 52, price: 3, cpu: 2, detail: 'Higher paying accounts that each need two compute.' },
@@ -174,6 +175,7 @@
         }
       }
     }
+    unlockRobotics(s);
     return s;
   }
 
@@ -211,10 +213,29 @@
     }
   }
 
+  function roboticsAvailable(s) {
+    return s.campaign.achievements.includes('Humanoid manufacturing') ||
+      Campaign.dealsOpen(s.campaign) || valuation(s).preMoney >= 100_000_000;
+  }
+
+  function unlockRobotics(s) {
+    if (s.campaign.achievements.includes('Humanoid manufacturing') || !roboticsAvailable(s)) return false;
+    Campaign.award(s.campaign, 'Humanoid manufacturing');
+    log(s, 'Company valuation reached $100M. Humanoid robot factories are now available in Build (H).');
+    return true;
+  }
+
+  function buildLock(s, type) {
+    if (type === 'robotfactory') return roboticsAvailable(s) ? '' : 'Reach a $100M valuation through five cycles of profit or a closed funding round.';
+    const stage = TYPES[type].stage;
+    return s.stage < stage ? 'Unlocks at ' + STAGES[stage - 1].name + '.' : '';
+  }
+
   function placement(s, type, x, y, rotation) {
     const spec = TYPES[type];
     if (!BUILD.includes(type) || !Number.isInteger(x) || !Number.isInteger(y)) return fail('Choose a valid building and tile.');
-    if (s.stage < spec.stage) return fail('Reach ' + STAGES[spec.stage - 1].name + ' to unlock this building.');
+    const locked = buildLock(s, type);
+    if (locked) return fail(locked);
     const { w, h } = dimensions(type, rotation);
     if (Math.hypot(x + w / 2 - s.player.x, y + h / 2 - s.player.y) > REACH) return fail('Walk closer to build here.');
     if (overlapsPlayer(s, x, y, w, h)) return fail('Move off the building footprint.');
@@ -469,7 +490,8 @@
     if (s.rounds === 2) Campaign.award(s.campaign, 'Three Rounds In');
     s.rounds++; s.lastPitch = s.cycle; s.raiseStage = s.stage;
     log(s, 'Raised $' + offer.cash + '. Founder owns ' + s.founder.toFixed(1) + '%.');
-    return ok('Investment deposited in the Bank.');
+    const unlocked = unlockRobotics(s);
+    return ok('Investment deposited in the Bank.' + (unlocked ? ' Humanoid robot factory unlocked (H).' : ''));
   }
 
   function nearBuilding(s, building) {
@@ -619,6 +641,14 @@
       rows.push({ name: spec.name, detail: served + '/' + requested + ' served', value: pay });
     }
 
+    const factories = s.buildings.filter(b => b.type === 'robotfactory' && base.online.has(b.id));
+    if (factories.length) {
+      const revenue = factories.length * TYPES.robotfactory.unitPrice;
+      for (const factory of factories) factory.shipped = (factory.shipped || 0) + 1;
+      income += revenue;
+      rows.push({ name: 'Humanoid robot sales', detail: factories.length + ' shipped', value: revenue });
+    }
+
     const expansion = s.stage >= 6 ? Campaign.settle(s, base, cap.dc, rows) : { income: 0, bills: 0, threeRegions: false };
     income += expansion.income;
     const incidentCost = s.incident?.resolution === 'mitigated' ? EVENTS[s.incident.id].cost : 0;
@@ -659,6 +689,7 @@
       office.level++;
       log(s, OFFICE_TIERS[office.level].name + ' is open. New investor pitches use the upgraded office.');
     }
+    unlockRobotics(s);
     // Sites finish after settlement. Their first operating bill covers the next cycle.
     for (const b of s.buildings) {
       if (!b.buildLeft) continue;
@@ -688,7 +719,7 @@
   }
 
   const api = { OFFICE_TIERS, upgradeOffice, Market, staffExecutive, Campaign, campaignOrder, WIDTH, HEIGHT, REACH, LINK, TYPES, BUILD, STATIONS, PRODUCTS, CONTRACTS, STAGES, EVENTS,
-    Geography, WAGE, CREDIT_COST, SAVE, clamp, terrain, dimensions, objectAt, network, create, stats, demand, placement,
+    Geography, WAGE, CREDIT_COST, SAVE, clamp, terrain, dimensions, objectAt, network, create, stats, demand, buildLock, placement,
     build, buildCycles, remove, rotate, commission, startProduct, deploy, isDeploymentHost, price, sign, hire, buyCredits, makePitch, takePitch,
     nearOffice, nearBuilding, interactionRange: proximity.range, officeResponseRange: proximity.range, resolve, closeCycle, log, restore, startUpdate, setPolicy, supported, releaseAccess, valuation, jobWork, AI_WORK_LIMIT,
     AUTO_SHIP, AUTO_BUILD, RELEASE_INTERVAL, SUPPORT_WINDOW };

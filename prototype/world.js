@@ -234,6 +234,42 @@
     }
   }
 
+  function robotAssembly(g, width, height, online, time) {
+    g.save();
+    if (height > width) { g.translate(width, 0); g.rotate(Math.PI / 2); }
+    const motion = online && !reducedMotion.matches ? time : 0;
+    g.fillStyle = '#26383c'; g.fillRect(8, 14, 128, 77);
+    g.fillStyle = '#637773'; g.fillRect(11, 17, 122, 13);
+    g.fillStyle = '#aed4c5';
+    for (let x = 15; x < 125; x += 12) g.fillRect(x, 20, 8, 3);
+    g.fillStyle = '#15272c'; g.fillRect(16, 51, 111, 31);
+    g.fillStyle = '#466366'; g.fillRect(18, 54, 107, 24);
+    for (let x = 20 + (motion * 9) % 9; x < 123; x += 9) {
+      g.fillStyle = '#678181'; g.fillRect(x, 55, 2, 22);
+    }
+    // Three fixtures on the line show the chassis, torso and completed humanoid.
+    for (let station = 0; station < 3; station++) {
+      const x = 34 + station * 36;
+      g.fillStyle = '#aec6c4'; g.fillRect(x - 6, 60, 4, 10); g.fillRect(x + 2, 60, 4, 10);
+      g.fillStyle = '#22383c'; g.fillRect(x - 8, 69, 7, 3); g.fillRect(x + 1, 69, 7, 3);
+      g.fillStyle = '#667f82'; g.fillRect(x - 6, 55, 12, 7);
+      if (!station) continue;
+      g.fillStyle = '#d4ded6'; g.fillRect(x - 7, 46, 14, 10);
+      g.fillStyle = '#86b0b0'; g.fillRect(x - 11, 48, 3, 12); g.fillRect(x + 8, 48, 3, 12);
+      if (station === 2) {
+        g.fillStyle = '#cddbd5'; g.fillRect(x - 4, 35, 8, 9);
+        g.fillStyle = online ? '#77dec7' : '#587573'; g.fillRect(x - 3, 38, 6, 2);
+      }
+    }
+    for (const x of [19, 57]) {
+      const reach = 9 + 4 * Math.sin(motion * 2 + x);
+      g.strokeStyle = '#e0aa64'; g.lineWidth = 4;
+      g.beginPath(); g.moveTo(x, 38); g.lineTo(x + 5, 31); g.lineTo(x + reach, 46); g.stroke();
+      dot(g, x, 38, 4, '#677c7b'); dot(g, x + 5, 31, 3, '#9a7657');
+    }
+    g.restore();
+  }
+
   function facility(g, b, online, time) {
     const { w, h } = S.dimensions(b.type, b.rotation);
     const x = b.x * TILE, y = b.y * TILE, width = w * TILE, height = h * TILE;
@@ -267,6 +303,8 @@
       g.beginPath(); g.moveTo(9, 25); g.lineTo(18, 7); g.lineTo(27, 25); g.stroke();
       g.fillStyle = '#b5c9bc'; g.fillRect(17, 5, 2, 19); g.fillRect(12, 10, 12, 2);
       dot(g, 18, 6, 2, online ? '#aef1d5' : '#b08376');
+    } else if (b.type === 'robotfactory') {
+      robotAssembly(g, width, height, online, time);
     } else if (b.type === 'launchpad') {
       // Concrete apron, flame trench and the service gantry beside the launch mount.
       g.fillStyle = '#818783'; g.fillRect(6, 6, width - 12, height - 12);

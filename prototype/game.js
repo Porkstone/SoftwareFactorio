@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const canvas = $('world'), panel = $('panel'), mini = $('mini');
   const SAVE_KEY = 'software-factorio-prototype-v1';
-  const SYMBOLS = { relay: '✛', studio: '⌘', vps: '▤', rack: '▥', datacenter: '▦', lab: '◇', coal: '▰', gas: '♨', nuclear: '☢', solar: '☀', launchpad: '▲' };
+  const SYMBOLS = { relay: '✛', studio: '⌘', vps: '▤', rack: '▥', datacenter: '▦', lab: '◇', coal: '▰', gas: '♨', nuclear: '☢', solar: '☀', launchpad: '▲', robotfactory: '⚙' };
   const DURATION = 28;
   const visits = window.ExecutiveVisits.create();
   let s = load() || S.create(), net = S.network(s);
@@ -232,10 +232,10 @@
   function inventory() {
     return rackGuide() + '<div class="selections">' + paragraph('Select an item, then left-click a clear tile within eight tiles of the player.') +
       '</div>' + S.BUILD.map(type => {
-        const spec = S.TYPES[type], locked = s.stage < spec.stage;
+        const spec = S.TYPES[type], locked = S.buildLock(s, type);
         return '<button class="inventory-item type-' + type + (tool === type ? ' active' : '') + '" data-action="equip:' + type + '"' + (locked && type !== 'rack' ? ' disabled' : '') +
           '><span class="symbol" aria-hidden="true">' + SYMBOLS[type] + '</span><span><strong>' + escape(spec.name) + '</strong>' + paragraph(cycles(S.buildCycles(type)) + ' to build. ' + (locked ?
-            'Unlocks at ' + S.STAGES[spec.stage - 1].name + (type === 'rack' ? '. Click for requirements.' : '.') : equipmentDetail(type) + ' ' + dollars(spec.bill) + '/cycle.')) +
+            locked + (type === 'rack' ? ' Click for requirements.' : '') : equipmentDetail(type) + ' ' + dollars(spec.bill) + '/cycle.')) +
           '</span><span class="metric">' + dollars(spec.price) + '</span></button>';
       }).join('');
   }
@@ -383,6 +383,7 @@
     if (b.type === 'studio') return ['Work', 'Team'];
     if (b.type === 'lab') return ['Automation'];
     if (b.type === 'launchpad') return ['Orbit'];
+    if (b.type === 'robotfactory') return ['Production'];
     if (S.TYPES[b.type].cpu) return ['Deploy', 'Network', ...(b.type === 'datacenter' ? ['Power', ...(s.stage >= 6 ? ['Regions'] : []), ...(s.stage === 8 ? ['Orbit'] : [])] : [])];
     if (b.type === 'relay') return ['Network', ...(s.incident ? ['Incident'] : [])];
     return ['Power'];
@@ -444,6 +445,9 @@
       case 'Network': return hosting(st);
       case 'Power': return powerCard();
       case 'Regions': return cloudConsole(st);
+      case 'Production': return card('Assembly line', paragraph('Ships one humanoid robot each billing cycle while connected.') +
+        paragraph('Sale price ' + dollars(S.TYPES.robotfactory.unitPrice) + ' · Factory upkeep ' + dollars(S.TYPES.robotfactory.bill) + '/cycle.') +
+        paragraph('Robots shipped from this factory · ' + (b.shipped || 0)));
       case 'Orbit': return orbitalConsole(b.type === 'launchpad');
     }
   }
@@ -566,8 +570,8 @@
     $('pause').setAttribute('aria-label', running ? 'Pause billing clock' : 'Start billing clock');
     $('speed').textContent = speed + '×';
     for (const tab of $('tabs').querySelectorAll('button')) tab.setAttribute('aria-selected', tab.dataset.action === 'tab:' + opened);
-    $('hotbar').innerHTML = S.BUILD.filter(type => (!S.STATIONS.includes(type) && type !== 'launchpad') || s.stage >= S.TYPES[type].stage).map(type => {
-      const spec = S.TYPES[type], locked = s.stage < spec.stage;
+    $('hotbar').innerHTML = S.BUILD.filter(type => (!S.STATIONS.includes(type) && !['launchpad', 'robotfactory'].includes(type)) || !S.buildLock(s, type)).map(type => {
+      const spec = S.TYPES[type], locked = S.buildLock(s, type);
       return '<button class="slot type-' + type + (locked ? ' locked' : '') + (tool === type ? ' active' : '') +
         '" data-action="equip:' + type + '" aria-pressed="' + (tool === type) + '" aria-label="' + escape(spec.name) +
         '" title="' + escape(spec.key + ' ' + spec.name + (locked ? (type === 'rack' ? ' · Show unlock requirements' : ' · locked') : ' · ' + dollars(spec.price))) +
@@ -587,7 +591,8 @@
     const spec = S.TYPES[type];
     if (!S.BUILD.includes(type)) return;
     if (type === 'rack' && s.stage < spec.stage) return openPalette(true);
-    if (s.stage < spec.stage) return toast('Unlocks at ' + S.STAGES[spec.stage - 1].name + '.', false);
+    const locked = S.buildLock(s, type);
+    if (locked) return toast(locked, false);
     if (map) toggleMap();
     palette = false; releaseInHand = null; picked = null; $('reports').hidden = true;
     tool = !fresh && tool === type ? null : type;
@@ -860,8 +865,8 @@
       return;
     }
     if (event.repeat) return;
-    if (event.code.startsWith('Digit') || event.code === 'KeyP') {
-      const key = event.code === 'KeyP' ? 'P' : Number(event.code.slice(5));
+    if (event.code.startsWith('Digit') || ['KeyP', 'KeyH'].includes(event.code)) {
+      const key = event.code.startsWith('Key') ? event.code.slice(3) : Number(event.code.slice(5));
       const type = S.BUILD.find(id => S.TYPES[id].key === key);
       if (type) { event.preventDefault(); equip(type); }
       return;
