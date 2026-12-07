@@ -13,6 +13,7 @@ function regionalSave() {
     s.buildings.push({ id: s.nextId++, type, x, y: 28, rotation: 0 });
   }
   for (const x of [40, 44]) s.buildings.push({ id: s.nextId++, type: 'solar', x, y: 26, rotation: 0 });
+  for (const x of [40, 44]) s.buildings.push({ id: s.nextId++, type: 'storage', x, y: 30, rotation: 0 });
   return S.restore(s);
 }
 

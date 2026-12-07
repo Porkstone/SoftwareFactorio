@@ -30,10 +30,11 @@
     coal: { name: 'Coal power station', key: 7, w: 2, h: 2, price: 600, bill: 85, stage: 5, reputationCost: 15, color: '#cea080' },
     gas: { name: 'Gas power station', key: 8, w: 2, h: 2, price: 950, bill: 45, stage: 5, reputationCost: 8, color: '#a5d1e3' },
     nuclear: { name: 'Nuclear power station', key: 9, w: 2, h: 2, price: 1800, bill: 22, stage: 5, reputationCost: 3, color: '#bddb89' },
-    solar: { name: 'Solar power station', key: 0, w: 2, h: 2, price: 2600, bill: 10, stage: 5, reputationCost: 0, color: '#f2ca79' }
+    storage: { name: 'Energy storage', key: 'B', w: 2, h: 2, price: 1500, bill: 8, stage: 5, color: '#85cebd', detail: 'Stores daylight solar energy for one expansion data center for one night.' },
+    solar: { name: 'Solar power station', key: 0, w: 2, h: 2, price: 5200, bill: 10, stage: 5, reputationCost: 0, color: '#f2ca79' }
   };
   const STATIONS = ['coal', 'gas', 'nuclear', 'solar'];
-  const BUILD = ['relay', 'studio', 'vps', 'rack', 'datacenter', 'lab', ...STATIONS, 'launchpad', 'robotfactory', 'aicenter'];
+  const BUILD = ['relay', 'studio', 'vps', 'rack', 'datacenter', 'lab', ...STATIONS, 'storage', 'launchpad', 'robotfactory', 'aicenter'];
   const RESEARCHER_WAGE = 12_500, RESEARCHER_LIMIT = 4;
   const AI_MILESTONES = [
     { name: 'Reasoning prototype', points: 30 },
@@ -126,17 +127,24 @@
     }
     const centers = s.buildings.filter(b => b.type === 'datacenter');
     const stations = s.buildings.filter(b => online.has(b.id) && STATIONS.includes(b.type));
-    let available = stations.length;
-    const unpowered = new Set();
-    // The oldest remaining center owns the utility connection. Allocate station power
-    // to completed, network-connected expansion sites in placement order.
-    for (const b of centers.slice(1)) {
-      if (!online.has(b.id)) continue;
-      if (available > 0) available--;
-      else { online.delete(b.id); unpowered.add(b.id); }
+    const solar = stations.filter(b => b.type === 'solar').length;
+    const firm = stations.length - solar;
+    const storage = s.buildings.filter(b => b.type === 'storage' && online.has(b.id));
+    const charged = storage.filter(b => b.charged);
+    const night = s.cycle % 3 === 0;
+    const capacity = firm + (night ? Math.min(solar, charged.length) : solar);
+    // The oldest center has utility service. Station capacity goes to the oldest connected expansions.
+    const expansions = centers.slice(1).filter(b => online.has(b.id));
+    const unpowered = new Set(), needsStorage = new Set();
+    for (let i = capacity; i < expansions.length; i++) {
+      const id = expansions[i].id;
+      online.delete(id); unpowered.add(id);
+      if (i < stations.length) needsStorage.add(id);
     }
+    const solarLoad = Math.min(solar, Math.max(0, expansions.length - firm));
+    const storageChanges = night ? charged.slice(0, solarLoad) : storage.filter(b => !b.charged).slice(0, solar);
     const reputation = Math.max(0, 100 - stations.reduce((sum, b) => sum + TYPES[b.type].reputationCost, 0));
-    return { online, edges, sources, grid: { centers: centers.length, stations: stations.length, unpowered, reputation } };
+    return { online, edges, sources, grid: { centers: centers.length, stations: stations.length, unpowered, needsStorage, reputation, solar, night, capacity, storage: storage.length, charged: charged.length, storageChanges } };
   }
 
   function create(seed = Date.now() >>> 0) {
@@ -274,7 +282,7 @@
     if (type === 'datacenter') {
       const { grid } = network(s);
       if (grid.centers > 1) message += ' The electric grid supports just one data center. ' +
-        (grid.stations < grid.centers - 1 ? 'Build and connect a power station for each additional center.' : 'Station capacity covers this expansion.');
+        (grid.stations < grid.centers - 1 ? 'Build and connect a power station for each additional center.' : (grid.solar ? 'Solar capacity needs charged energy storage at night.' : 'Station capacity covers this expansion.'));
     }
     log(s, message + ' ' + check.message);
     return ok(message);
@@ -308,8 +316,7 @@
     return ok('Equipment rotated.');
   }
 
-  function stats(s) {
-    const { online, grid } = network(s);
+  function stats(s, { online, grid } = network(s)) {
     const result = { online, reputation: grid.reputation, vps: 0, rack: 0, dc: 0, dev: 4 + s.staff * 3, bills: s.staff * WAGE + s.market.advertising * Market.roles.advertising.wage + s.market.sales * Market.roles.sales.wage, labs: 0, studios: 0, activeResearchers: 0, researchBills: 0 };
     for (const target of Campaign.targets) {
       if (!s.campaign.acquired.includes(target.id)) continue;
@@ -605,7 +612,8 @@
   }
 
   function closeCycle(s) {
-    const base = stats(s), cap = incidentEffects(s, { ...base });
+    const net = network(s);
+    const base = stats(s, net), cap = incidentEffects(s, { ...base });
     const access = releaseAccess(s, base);
     if (!s.job && access.full) {
       const due = Object.entries(s.products).filter(([id, p]) =>
@@ -756,6 +764,7 @@
       s.incident = null; s.nextEvent = s.cycle + 4 + Math.floor(random(s) * 4);
     }
     stageCheck(s);
+    for (const battery of net.grid.storageChanges) battery.charged = !net.grid.night;
     s.cycle++;
     const office = s.buildings[0];
     if (office.renovationLeft && --office.renovationLeft === 0) {

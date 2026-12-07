@@ -347,6 +347,14 @@
       for (let x = 13; x < 98; x += 13) {
         g.fillStyle = online ? '#ffe0a4' : '#67665b'; g.fillRect(x, 95, 4, 3);
       }
+    } else if (b.type === 'storage') {
+      for (const x of [10, 37]) {
+        g.fillStyle = '#a5b8b0'; g.fillRect(x + 6, 12, 10, 5);
+        g.fillStyle = '#293a3b'; g.fillRect(x, 17, 23, 38);
+        for (let y = 23; y < 50; y += 9) {
+          g.fillStyle = b.charged ? '#8ed9b4' : '#687675'; g.fillRect(x + 4, y, 15, 5);
+        }
+      }
     } else if (b.type === 'solar') {
       for (const px of [11, 36]) for (const py of [15, 36]) {
         g.fillStyle = '#b6bcc2'; g.fillRect(px, py, 23, 18);
@@ -631,7 +639,12 @@
     g.save(); g.translate(ox, oy); g.scale(scale, scale);
     g.imageSmoothingEnabled = false;
     if (options.map) g.drawImage(overviewRaster(), 0, 0, S.WIDTH, S.HEIGHT);
-    else drawTerrain(g, camera, w, h);
+    else {
+      drawTerrain(g, camera, w, h);
+      if (s.stage >= 5 && options.network.grid.night) {
+        g.fillStyle = '#16234155'; g.fillRect(0, 0, S.WIDTH, S.HEIGHT);
+      }
+    }
     if (options.map && s.stage >= 6) {
       g.strokeStyle = '#ffce8999'; g.lineWidth = 1 / scale; g.setLineDash([.7, .6]);
       for (const x of [35, 51]) {

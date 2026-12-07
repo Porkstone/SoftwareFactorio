@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const canvas = $('world'), panel = $('panel'), mini = $('mini');
   const SAVE_KEY = 'software-factorio-prototype-v1';
-  const SYMBOLS = { relay: '✛', studio: '⌘', vps: '▤', rack: '▥', datacenter: '▦', lab: '◇', coal: '▰', gas: '♨', nuclear: '☢', solar: '☀', launchpad: '▲', robotfactory: '⚙', aicenter: '✧' };
+  const SYMBOLS = { relay: '✛', studio: '⌘', vps: '▤', rack: '▥', datacenter: '▦', lab: '◇', coal: '▰', gas: '♨', nuclear: '☢', solar: '☀', storage: '▣', launchpad: '▲', robotfactory: '⚙', aicenter: '✧' };
   const DURATION = 28;
   const visits = window.ExecutiveVisits.create();
   let s = load() || S.create(), net = S.network(s);
@@ -63,7 +63,7 @@
 
   const cycles = n => n + (n === 1 ? ' cycle' : ' cycles');
   const facilityStatus = b => b.buildLeft ? 'Building · ' + cycles(b.buildLeft) + ' left' :
-    (net.grid.unpowered.has(b.id) ? 'Awaiting power station' : net.online.has(b.id) ? 'Connected' : 'Offline');
+    (net.grid.needsStorage.has(b.id) ? 'Awaiting stored solar energy' : net.grid.unpowered.has(b.id) ? 'Awaiting power station' : net.online.has(b.id) ? 'Connected' : 'Offline');
 
   const siteById = id => s.buildings.find(b => b.id === id) || s.market.businesses.find(b => b.id === id);
   const siteName = b => b.type === 'office' ? S.OFFICE_TIERS[b.level].name : b.name || S.TYPES[b.type].name;
@@ -75,19 +75,22 @@
 
   function powerCard() {
     const grid = net.grid;
-    if (s.stage < 5 || !grid.centers) return '';
-    const shortage = grid.centers - 1 - grid.stations;
+    if (s.stage < 5) return '';
+    const shortage = grid.centers - 1 - grid.capacity;
     const building = s.buildings.filter(b => b.buildLeft && S.STATIONS.includes(b.type)).length;
     const detail = paragraph('Utility grid: 1 center · connected stations: ' + grid.stations + (building ? ' · stations under construction: ' + building : '') + ' · planned and built centers: ' + grid.centers) +
       paragraph('Business reputation: ' + grid.reputation + '/100. Reputation determines the share of normal subscription and regional usage demand.');
     return card(shortage > 0 ? 'Power shortfall · ' + shortage + (shortage === 1 ? ' center' : ' centers') : 'Electric grid', detail +
       paragraph('The utility powers your first data center. Each additional center needs one completed station on the office network, anywhere in the yard.') +
-      button('inventory', 'Compare power stations'), shortage > 0 ? 'alert' : '');
+      paragraph((grid.night ? 'Night' : 'Daylight') + ' · ' + grid.capacity + ' expansion capacity · ' + grid.charged + '/' + grid.storage + ' storage units charged.') +
+      paragraph('Two daylight cycles are followed by one night. Each solar station can charge one empty storage unit per daylight cycle. Each solar-powered expansion needs a charged unit at night.') +
+      buildButton('storage', 'Place energy storage · ' + dollars(S.TYPES.storage.price)) + button('inventory', 'Compare power stations'), shortage > 0 ? 'alert' : '');
   }
 
   function equipmentDetail(type) {
     const spec = S.TYPES[type];
     if (type === 'robotfactory' && S.robotsPerCycle(s) === 2) return 'Superintelligence enables two robot shipments per connected billing cycle.';
+    if (type === 'solar') return 'Powers one expansion by day. Build energy storage for night service. No reputation penalty.';
     if (!S.STATIONS.includes(type)) return spec.detail;
     return 'Powers one additional data center. ' + (spec.reputationCost ? '−' + spec.reputationCost + ' business reputation while online.' : 'No reputation penalty.');
   }
@@ -456,7 +459,7 @@
     if (b.type === 'business') return shopDesk(b);
     if (b.buildLeft) return paragraph('Construction finishes in ' + cycles(b.buildLeft) + '.');
     if (b.type === 'aicenter') return researchDesk(b, st);
-    if (!net.online.has(b.id)) return paragraph(net.grid.unpowered.has(b.id) ?
+    if (!net.online.has(b.id)) return paragraph(net.grid.needsStorage.has(b.id) ? 'Nighttime solar shortfall. Connect energy storage and let it charge during daylight.' : net.grid.unpowered.has(b.id) ?
       'Build and connect a power station to bring this data center online.' : 'Connect this facility to the office using network relays.') + (b.type === 'datacenter' ? powerCard() : '');
     switch (siteSection) {
       case 'Work': return jobCard() + (b.type === 'office' ? button('commission', 'Accept $' + (s.firstSale ? 68 : 120) + ' commission', '', !!s.job) : '') + products(st, 'develop');
@@ -586,7 +589,7 @@
     travelMode.setAttribute('aria-pressed', String(s.sportsCar === 'driving'));
     visits.sync(s);
     net = S.network(s);
-    const st = S.stats(s);
+    const st = S.stats(s, net);
     const release = s.products[releaseInHand];
     if (!release || (release.status !== 'ready' && !release.updateReady)) releaseInHand = null;
     $('company-label').textContent = s.companyName;
@@ -599,7 +602,7 @@
     $('pause').setAttribute('aria-label', running ? 'Pause billing clock' : 'Start billing clock');
     $('speed').textContent = speed + '×';
     for (const tab of $('tabs').querySelectorAll('button')) tab.setAttribute('aria-selected', tab.dataset.action === 'tab:' + opened);
-    $('hotbar').innerHTML = S.BUILD.filter(type => (!S.STATIONS.includes(type) && !['launchpad', 'robotfactory', 'aicenter'].includes(type)) || !S.buildLock(s, type)).map(type => {
+    $('hotbar').innerHTML = S.BUILD.filter(type => (!S.STATIONS.includes(type) && !['storage', 'launchpad', 'robotfactory', 'aicenter'].includes(type)) || !S.buildLock(s, type)).map(type => {
       const spec = S.TYPES[type], locked = S.buildLock(s, type);
       return '<button class="slot type-' + type + (locked ? ' locked' : '') + (tool === type ? ' active' : '') +
         '" data-action="equip:' + type + '" aria-pressed="' + (tool === type) + '" aria-label="' + escape(spec.name) +
@@ -919,7 +922,7 @@
       return;
     }
     if (event.repeat) return;
-    if (event.code.startsWith('Digit') || ['KeyP', 'KeyH', 'KeyT'].includes(event.code)) {
+    if (event.code.startsWith('Digit') || ['KeyB', 'KeyP', 'KeyH', 'KeyT'].includes(event.code)) {
       const key = event.code.startsWith('Key') ? event.code.slice(3) : Number(event.code.slice(5));
       const type = S.BUILD.find(id => S.TYPES[id].key === key);
       if (type) { event.preventDefault(); equip(type); }
@@ -1045,7 +1048,7 @@
       W.minimap(mini, s, canvas, view, net);
       updateLocation();
       const location = map ? s.player : view;
-      $('coords').textContent = Math.floor(location.x) + ' / ' + Math.floor(location.y) + ' · C' + s.cycle;
+      $('coords').textContent = Math.floor(location.x) + ' / ' + Math.floor(location.y) + ' · C' + s.cycle + (s.stage >= 5 ? (net.grid.night ? ' · NIGHT' : ' · DAY') : '');
       nextMini = now + 180;
     }
     requestAnimationFrame(render);

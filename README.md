@@ -4,13 +4,13 @@ A single-player software factory game. Build sellable products, decide how to fu
 
 ## Play on Windows
 
-Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.21.0/SoftwareFactorio-Setup-0.21.0-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
+Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.22.0/SoftwareFactorio-Setup-0.22.0-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
 
 The Windows installer is unsigned. Windows may show a publisher prompt.
 
 ## Play on an M1 MacBook Air
 
-On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.21.0/SoftwareFactorio-0.21.0-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
+On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.22.0/SoftwareFactorio-0.22.0-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
 
 This prototype is ad-hoc signed. If macOS asks for approval because Apple has not notarized it, try opening the app once, then choose **System Settings → Privacy & Security → Open Anyway**. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
 
@@ -79,7 +79,9 @@ The utility grid powers the oldest data center in your yard. For each additional
 | Coal | $600 | $85 | 15 |
 | Gas | $950 | $45 | 8 |
 | Nuclear | $1,800 | $22 | 3 |
-| Solar | $2,600 | $10 | 0 |
+| Solar | $5,200 | $10 | 0 |
+
+Two daylight billing cycles are followed by one night. Coal, gas and nuclear each supply one expansion center around the clock. Each solar station powers one expansion by day and can charge one connected **energy storage** unit per daylight cycle. At night each expansion relying on solar uses one charged unit. Press **B** to build storage for $1,500 with $8 upkeep per cycle. The Power panel shows the current phase and charge. The utility continues to supply the first data center overnight.
 
 Reputation starts at 100. Each online station’s penalty reduces subscription demand and regional usage demand by that many percentage points. Removing or disconnecting a station removes its penalty and its power supply. Existing contract terms stay fixed. Click a power station or the Power tab at a data center to inspect supply and reputation.
 
