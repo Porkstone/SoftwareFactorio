@@ -6,7 +6,7 @@
   const Market = typeof module !== 'undefined' && module.exports ? require('./market.js') : root.SoftwareMarket;
   const Geography = typeof module !== 'undefined' ? require('./geography.js') : root.SoftwareGeography;
   const { WIDTH, HEIGHT, terrain } = Geography;
-  const REACH = 8, LINK = 4;
+  const REACH = 8, LINK = 4, FIBER_REACH = 2, PACKET_PRICE = 3;
   const OFFICE = { id: 0, type: 'office', x: 40, y: 28, rotation: 0, level: 0 };
   const OFFICE_TIERS = [
     { name: 'Starter office', cost: 0, cycles: 0, bonus: 0, syndicatePremium: 0 },
@@ -119,9 +119,8 @@
     }
     for (const b of s.buildings) {
       if (b.buildLeft || online.has(b.id) || b.type === 'relay') continue;
-      const nearest = sources.reduce((best, item) =>
-        distance(item, b) < distance(best, b) ? item : best, sources[0]);
-      if (distance(nearest, b) > LINK) continue;
+      const nearest = nearestSource(sources, b);
+      if (!nearest) continue;
       online.add(b.id);
       edges.push([nearest, b]);
     }
@@ -144,7 +143,57 @@
     const solarLoad = Math.min(solar, Math.max(0, expansions.length - firm));
     const storageChanges = night ? charged.slice(0, solarLoad) : storage.filter(b => !b.charged).slice(0, solar);
     const reputation = Math.max(0, 100 - stations.reduce((sum, b) => sum + TYPES[b.type].reputationCost, 0));
-    return { online, edges, sources, grid: { centers: centers.length, stations: stations.length, unpowered, needsStorage, reputation, solar, night, capacity, storage: storage.length, charged: charged.length, storageChanges } };
+    const drops = new Map();
+    const relays = sources.slice(1);
+    for (const shop of s.market.businesses) {
+      if (shop.closedAt) continue;
+      const relay = nearestSource(relays, shop, FIBER_REACH);
+      if (relay) drops.set(shop.id, relay);
+    }
+    return { online, edges, sources, drops, grid: { centers: centers.length, stations: stations.length, unpowered, needsStorage, reputation, solar, night, capacity, storage: storage.length, charged: charged.length, storageChanges } };
+  }
+
+  function nearestSource(sources, endpoint, reach = LINK) {
+    let nearest = null, best = reach + 1;
+    for (const source of sources) {
+      const steps = distance(source, endpoint);
+      if (steps < best) { best = steps; nearest = source; }
+    }
+    return nearest;
+  }
+
+  function signFiber(s, id) {
+    const shop = s.market.businesses.find(b => b.id === id);
+    if (!s.firstSale || !shop || shop.closedAt || shop.fiber) return fail('This fiber order is unavailable.');
+    if (!nearBuilding(s, shop)) return fail('Visit the storefront to sign its fiber order.');
+    shop.fiber = { delivered: 0 };
+    const message = shop.name + ' ordered ' + shop.seats + ' packets per cycle. Link a relay within two tiles.';
+    log(s, message);
+    return ok(message);
+  }
+
+  function settleFiber(s, net, cap, pools, allocate, rows) {
+    const orders = s.market.businesses.filter(b => b.fiber && !b.closedAt);
+    const linked = orders.filter(b => net.drops.has(b.id));
+    for (const b of orders) b.fiber.delivered = 0;
+    const local = pools.filter(type => type !== 'dc');
+    let spare = cap.vps + cap.rack;
+    // Share spare compute one packet at a time. Rotate first place when capacity is tight.
+    let shipped = 0;
+    const maxOrder = linked.reduce((max, b) => Math.max(max, b.seats), 0);
+    for (let round = 0; spare && round < maxOrder; round++) {
+      for (let i = 0; spare && i < linked.length; i++) {
+        const b = linked[(i + s.cycle) % linked.length];
+        if (b.fiber.delivered >= b.seats) continue;
+        b.fiber.delivered++; shipped++; spare--;
+      }
+    }
+    allocate(shipped, local);
+    for (const b of orders) rows.push({ name: b.name + ' fiber', detail: net.drops.has(b.id) ?
+      b.fiber.delivered + '/' + b.seats + ' packets delivered' : 'Relay disconnected', value: b.fiber.delivered * PACKET_PRICE });
+    if (shipped) Campaign.award(s.campaign, 'First Fiber Delivery');
+    if (linked.filter(b => b.fiber.delivered === b.seats).length >= 3) Campaign.award(s.campaign, 'Neighborhood Network');
+    return shipped * PACKET_PRICE;
   }
 
   function create(seed = Date.now() >>> 0) {
@@ -251,7 +300,7 @@
     return s.stage < stage ? 'Unlocks at ' + STAGES[stage - 1].name + '.' : '';
   }
 
-  function placement(s, type, x, y, rotation) {
+  function placement(s, type, x, y, rotation, net) {
     const spec = TYPES[type];
     if (!BUILD.includes(type) || !Number.isInteger(x) || !Number.isInteger(y)) return fail('Choose a valid building and tile.');
     const locked = buildLock(s, type);
@@ -266,8 +315,8 @@
     }
     if (s.bank < spec.price) return fail('Need $' + spec.price + ' in the Bank.');
     if (type === 'datacenter' && s.founder <= 50 && s.profitRun < 2) return fail('Shareholders require two consecutive profitable cycles for this build.');
-    return ok(network(s).sources.some(a => distance(a, { type, x, y, rotation }) <= LINK) ?
-      'Within network range.' : 'Out of network range. Add a relay.');
+    const source = nearestSource((net || network(s)).sources, { type, x, y, rotation });
+    return { ...ok(source ? 'Within network range.' : 'Out of network range. Add a relay.'), source };
   }
 
   function build(s, type, x, y, rotation = 0) {
@@ -728,6 +777,7 @@
       rows.push({ name: spec.name, detail: served + '/' + requested + ' served', value: pay });
     }
 
+    income += settleFiber(s, net, cap, pools, allocate, rows);
     const factories = s.buildings.filter(b => b.type === 'robotfactory' && base.online.has(b.id));
     if (factories.length) {
       const perFactory = robotsPerCycle(s), units = factories.length * perFactory;
@@ -819,6 +869,7 @@
 
   const api = { OFFICE_TIERS, upgradeOffice, Market, staffExecutive, Campaign, campaignOrder, WIDTH, HEIGHT, REACH, LINK, TYPES, BUILD, STATIONS, PRODUCTS, CONTRACTS, STAGES, EVENTS,
     Geography, WAGE, CREDIT_COST, SAVE, SPORTS_CAR, sportsCarLock, buySportsCar, clamp, terrain, dimensions, objectAt, network, create, stats, demand, buildLock, placement,
+    signFiber, distance, FIBER_REACH, PACKET_PRICE,
     build, buildCycles, remove, rotate, commission, startProduct, deploy, isDeploymentHost, price, sign, hire, buyCredits, makePitch, takePitch,
     nearOffice, nearBuilding, interactionRange: proximity.range, officeResponseRange: proximity.range, incidentFee, resolve, closeCycle, log, restore, startUpdate, setPolicy, supported, releaseAccess, valuation, jobWork, AI_WORK_LIMIT,
     staffResearchCenter, AI_MILESTONES, RESEARCH_GOAL, RESEARCHER_WAGE, RESEARCHER_LIMIT, robotsPerCycle,

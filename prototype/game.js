@@ -4,7 +4,6 @@
   const $ = id => document.getElementById(id);
   const canvas = $('world'), panel = $('panel'), mini = $('mini');
   const SAVE_KEY = 'software-factorio-prototype-v1';
-  const SYMBOLS = { relay: '✛', studio: '⌘', vps: '▤', rack: '▥', datacenter: '▦', lab: '◇', coal: '▰', gas: '♨', nuclear: '☢', solar: '☀', storage: '▣', launchpad: '▲', robotfactory: '⚙', aicenter: '✧' };
   const DURATION = 28;
   const visits = window.ExecutiveVisits.create();
   let s = load() || S.create(), net = S.network(s);
@@ -239,7 +238,7 @@
       '</div>' + S.BUILD.map(type => {
         const spec = S.TYPES[type], locked = S.buildLock(s, type);
         return '<button class="inventory-item type-' + type + (tool === type ? ' active' : '') + '" data-action="equip:' + type + '"' + (locked && type !== 'rack' ? ' disabled' : '') +
-          '><span class="symbol" aria-hidden="true">' + SYMBOLS[type] + '</span><span><strong>' + escape(spec.name) + '</strong>' + paragraph(cycles(S.buildCycles(type)) + ' to build. ' + (locked ?
+          '><img alt="" class="equipment-icon" src="' + W.equipmentIcon(type) + '"><span><strong>' + escape(spec.name) + '</strong>' + paragraph(cycles(S.buildCycles(type)) + ' to build. ' + (locked ?
             locked + (type === 'rack' ? ' Click for requirements.' : '') : equipmentDetail(type) + ' ' + dollars(spec.bill) + '/cycle.')) +
           '</span><span class="metric">' + dollars(spec.price) + '</span></button>';
       }).join('');
@@ -438,7 +437,16 @@
 
   function shopDesk(b) {
     if (b.closedAt) return paragraph('Stopped trading in cycle ' + b.closedAt + '. Its subscription has ended.');
-    if (b.product) return card('Business subscription', paragraph(b.seats + ' seats on ' + S.PRODUCTS[b.product].name + '. Each seat uses hosting capacity and earns the current product price when served.'));
+    let fiber = '';
+    if (s.firstSale) {
+      const relay = net.drops.get(b.id);
+      const route = relay ? 'Connected relay at ' + relay.x + ', ' + relay.y + '.' : 'Press 1 to place an office-connected relay within two tiles of this shop.';
+      fiber = card('Fiber delivery', paragraph(b.seats + ' packets × $' + S.PACKET_PRICE + ' · up to ' + dollars(b.seats * S.PACKET_PRICE) + ' per cycle.') +
+        paragraph(route + ' Each packet uses one spare VPS or rack compute after subscriptions and hosting contracts.') +
+        (b.fiber ? paragraph('Order signed · Last delivery ' + b.fiber.delivered + '/' + b.seats + ' packets.') +
+          (relay ? '' : buildButton('relay', 'Place a relay · $12')) : button('sign-fiber:' + b.id, 'Take fiber order', 'primary')));
+    }
+    if (b.product) return fiber + card('Business subscription', paragraph(b.seats + ' seats on ' + S.PRODUCTS[b.product].name + '. Each seat uses hosting capacity and earns the current product price when served.'));
     const m = s.market;
     const audience = S.Market.prospects(s, b);
     let body = paragraph(b.name + ' needs ' + S.PRODUCTS[b.interest].name + ' and could subscribe for ' + b.seats + ' seats.') +
@@ -453,7 +461,7 @@
         '% close = ' + Math.round(chance.response * chance.close / 100) + '% conversion.') +
         button('advertise:' + b.id + ':' + id, 'Advertise · $' + S.Market.fee, '', !!m.campaign || !audience.length || s.bank < S.Market.fee));
     }
-    return body + (!live.length ? paragraph('Deploy your first product to advertise here.') : '') + marketNews();
+    return fiber + body + (!live.length ? paragraph('Deploy your first product to advertise here.') : '') + marketNews();
   }
 
   function facilityBody(b, st) {
@@ -521,6 +529,10 @@
     if (host) return { b: host, label: 'Deploy ' + S.PRODUCTS[ready[0]].name, section: 'Deploy', action: 'deploy:' + ready[0] };
     if (!s.firstSale && !s.job) return { b: office, label: 'Accept $120 commission', section: 'Work', action: 'commission' };
     if (s.firstSale && !s.products.status && !s.job) return { b: office, label: 'Build Status Board', section: 'Work', action: 'project:status' };
+    if (s.stage === 1 && s.firstSale && !s.market.businesses.some(b => b.fiber) && !s.campaign.achievements.includes('First Fiber Delivery')) {
+      const shop = s.market.businesses.find(b => !b.closedAt);
+      if (shop) return { b: shop, label: 'Inspect fiber order' };
+    }
     const lead = !s.market.sales && S.Market.pendingLeads(s.market)[0];
     if (lead) return { b: lead, label: 'Visit to give sales pitch' };
     if (s.stage >= 2 && !s.market.lastCampaign && !s.market.campaign && s.market.businesses.length) {
@@ -608,7 +620,7 @@
       return '<button class="slot type-' + type + (locked ? ' locked' : '') + (tool === type ? ' active' : '') +
         '" data-action="equip:' + type + '" aria-pressed="' + (tool === type) + '" aria-label="' + escape(spec.name) +
         '" title="' + escape(spec.key + ' ' + spec.name + (locked ? (type === 'rack' ? ' · Show unlock requirements' : ' · locked') : ' · ' + dollars(spec.price))) +
-        '"><kbd>' + spec.key + '</kbd><span class="symbol" aria-hidden="true">' + SYMBOLS[type] + '</span></button>';
+        '"><kbd>' + spec.key + '</kbd><img alt="" class="equipment-icon" src="' + W.equipmentIcon(type) + '"></button>';
     }).join('');
     $('selection-hint').textContent = releaseInHand ? S.PRODUCTS[releaseInHand].name + ' · Click a connected host to deploy · Q clear' : tool ? S.TYPES[tool].name + ' · ' + dollars(S.TYPES[tool].price) + (S.STATIONS.includes(tool) ? ' · ' + (S.TYPES[tool].reputationCost ? '−' + S.TYPES[tool].reputationCost + ' reputation' : 'Reputation neutral') : '') + ' · ' + cycles(S.buildCycles(tool)) + ' · Left click place · Q clear' : 'Walk up to a facility and click to work · E to build';
     const pos = panel.scrollTop;
@@ -652,6 +664,7 @@
         const wasComplete = s.complete;
         const previousDeployments = s.deployments, previousIncident = s.incident;
         const researchBefore = s.campaign.aiResearch;
+        const honorsBefore = s.campaign.achievements.length;
         const researchLocked = !!S.buildLock(s, 'aicenter');
         const { launchedPayload, newCustomers } = S.closeCycle(s);
         if (launchedPayload) window.GameAudio.play('launch');
@@ -683,6 +696,7 @@
         } else if (researchLocked && !S.buildLock(s, 'aicenter')) {
           toast('Humanoid factory complete. Build an AI research center with T.');
         } else if (s.incident) toast(S.EVENTS[s.incident.id].title + ' · respond near the office before the next bill.', false);
+        else if (s.campaign.achievements.length > honorsBefore) toast('Achievement earned · ' + s.campaign.achievements.slice(honorsBefore).join(' · '));
       }
     }
     clockState();
@@ -777,6 +791,7 @@
         if (result.ok) W.showSales(result.newCustomers);
         return commit(result, result.newCustomers?.length ? 'sale' : null);
       }
+      case 'sign-fiber': return commit(S.signFiber(s, arg), 'work');
       case 'advertise': return commit(S.Market.advertise(s, arg, n));
       case 'recruit': return commit(S.staffExecutive(s, arg, 1));
       case 'release-exec': return commit(S.staffExecutive(s, arg, -1));
@@ -1022,8 +1037,12 @@
         validity = { ok: canDeploy && S.nearBuilding(s, b) };
         hover = canDeploy && !validity.ok ? 'Walk closer to this host to deploy' : canDeploy ? 'Deploy ' + S.PRODUCTS[releaseInHand].name + ' via ' + S.TYPES[b.type].name : 'Choose a connected host';
       } else if (tool) {
-        validity = S.placement(s, tool, cell.x, cell.y, rotation);
+        validity = S.placement(s, tool, cell.x, cell.y, rotation, net);
         hover = (tool === 'datacenter' && s.stage >= 6 ? S.Campaign.regionOf(cell.x) + ' region · ' : '') + validity.message;
+        if (tool === 'relay' && validity.source) {
+          const count = s.market.businesses.filter(b => !b.closedAt && S.distance({ ...cell, type: tool }, b) <= S.FIBER_REACH).length;
+          if (count) hover += ' Reaches ' + count + (count === 1 ? ' storefront.' : ' storefronts.');
+        }
       } else if (b?.type === 'business') {
         hover = b.name + ' · ' + shopStatus(b) + (S.nearBuilding(s, b) ? ' · Click to inspect' : ' · Walk closer to inspect');
       } else if (b) {

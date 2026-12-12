@@ -146,7 +146,7 @@
       if (s.cycle % 3 === 0) for (const id of Object.keys(m.lost)) m.lost[id] = Math.max(0, m.lost[id] - 1);
       return;
     }
-    const customers = m.businesses.filter(b => b.product && !b.closedAt);
+    const customers = m.businesses.filter(b => (b.product || b.fiber) && !b.closedAt);
     for (const [id, count] of Object.entries(organic)) {
       for (let i = m.lost[id] || 0; i < count; i++) customers.push(id);
     }

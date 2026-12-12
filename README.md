@@ -4,13 +4,13 @@ A single-player software factory game. Build sellable products, decide how to fu
 
 ## Play on Windows
 
-Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.23.0/SoftwareFactorio-Setup-0.23.0-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
+Download and run the [Windows x64 installer](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.24.0/SoftwareFactorio-Setup-0.24.0-x64.exe). The installer includes the desktop runtime and installs for the current Windows user. Launch **Software Factorio** from the desktop or Start menu. The game works offline and autosaves on the same Windows account.
 
 The Windows installer is unsigned. Windows may show a publisher prompt.
 
 ## Play on an M1 MacBook Air
 
-On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.23.0/SoftwareFactorio-0.23.0-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
+On an Apple Silicon Mac running macOS Ventura 13 or later, download and open the [Apple Silicon ZIP](https://github.com/Porkstone/SoftwareFactorio/releases/download/v0.24.0/SoftwareFactorio-0.24.0-macOS-arm64.zip). Drag **Software Factorio.app** into **Applications**, then open it there. The game includes its ARM64 runtime, runs offline, and saves on your Mac.
 
 This prototype is ad-hoc signed. If macOS asks for approval because Apple has not notarized it, try opening the app once, then choose **System Settings → Privacy & Security → Open Anyway**. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
 
@@ -36,6 +36,12 @@ Press **Tab** to see the 160 × 112 world. The original yard and its buildings k
 Once your company is worth **more than $100 million**, visit **Office → Upgrades** to buy a sports car for **$250,000**. Your five-cycle valuation or last funding round can qualify you. Use **WASD** to drive at 2.5× walking speed and **V** to switch between driving and walking. The car follows the same routes as your avatar, including bridges.
 
 The first three businesses open near the office. After that, every fourth opening favors one of the three outlying districts in rotation. Prospects there buy 8–12 seats on a successful pitch. Place **network relays** on bridges to extend service across either river.
+
+### Run fiber to the neighborhood
+
+Once your starter commission pays, visit any open storefront and choose **Take fiber order**. You can sign while the first VPS is under construction. Select a relay with **1**. Its ghost shows the connection back to the office and the two-tile area it can serve. One relay can serve several shops. Extend the network in four-tile hops for more distant customers.
+
+After subscriptions and hosting contracts are served, each available VPS or rack compute sends one packet for **$3**. Linked shops share capacity and pay automatically each cycle. Cyan lines carry paid traffic, and the storefront label shows its last delivery against its order. A disconnected shop resumes when you restore its route. Accounts lists each delivery. Earn **First Fiber Delivery** for your first paid packet and **Neighborhood Network** for filling three storefront orders in one cycle.
 
 ### Advertising and the local economy
 

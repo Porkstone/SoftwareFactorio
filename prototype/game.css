@@ -66,9 +66,11 @@ kbd { display: inline-block; min-width: 1.35em; text-align: center; background: 
 #hotbar { display: flex; gap: 5px; padding: 6px; background: #141f1df0; border: 1px solid #5b6b59; border-radius: 8px; flex-wrap: wrap; justify-content: center; margin: 0 auto; width: max-content; max-width: 100%; }
 .slot { position: relative; width: 49px; height: 46px; padding: 5px; display: grid; align-items: center; justify-items: center; color: var(--object, var(--mute)); }
 .slot kbd { position: absolute; top: 2px; left: 2px; font-size: 9px; }
+.equipment-icon { width: 100%; height: 30px; align-self: end; object-fit: contain; image-rendering: pixelated; pointer-events: none; }
+.slot { background: linear-gradient(155deg, #34413b, #202c2a 65%); border-bottom: 3px solid #111c1b; }
+.slot kbd { z-index: 1; }
 .slot.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: #32432a; }
 .slot.locked { opacity: .48; }
-.symbol { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; font: 700 21px/1 var(--mono); color: var(--object, var(--accent)); }
 .keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 9px; margin: 5px 0 0; color: #edf4e8; font-size: 10px; background: #14211cba; border-radius: 5px; padding: 3px; }
 #travel-mode { font: inherit; padding: 0 4px; }
 #travel-mode[aria-pressed="true"] { color: #ffbb9f; border-color: #d78e77; }
@@ -112,7 +114,7 @@ kbd { display: inline-block; min-width: 1.35em; text-align: center; background: 
 .inventory-item { display: grid; grid-template-columns: 29px minmax(0, 1fr) auto; gap: 8px; text-align: left; width: 100%; padding: 8px; margin-bottom: 6px; align-items: start; }
 .inventory-item p { margin: 2px 0 0; font-weight: 400; }
 .inventory-item span > strong { display: block; font-size: 13px; }
-.inventory-item .symbol { margin-top: 2px; }
+.inventory-item .equipment-icon { width: 34px; align-self: center; }
 .inventory-item.active { border-color: var(--accent); }
 .selections { margin: 0 0 9px; }
 .ledger { margin: 0; padding: 0; list-style: none; }

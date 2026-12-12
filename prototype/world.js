@@ -32,7 +32,8 @@
       for (let x = left; x < left + width; x++) {
         const t = S.terrain(x, y), n = hash(x, y);
         const px = (x - left) * scale, py = (y - top) * scale;
-        g.fillStyle = detail ? terrainColors[t][n % 4] : sketchColors[t];
+        const shade = t === 'grass' ? Math.floor(1.9 + .85 * Math.sin(x * .37 + y * .18) + .8 * Math.cos(y * .47)) : (n >>> 9) % 4;
+        g.fillStyle = detail ? terrainColors[t][shade] : sketchColors[t];
         g.fillRect(px, py, scale, scale);
         const track = S.Geography.serviceTrack(x, y);
         if (track && t === 'grass') {
@@ -52,9 +53,32 @@
             g.fillStyle = '#b4b2a2'; g.fillRect(px + i, py, 2, scale);
           }
         }
-        g.fillStyle = '#182c2322';
-        g.fillRect(px, py, scale, 1);
-        g.fillRect(px, py, 1, scale);
+        if (t === 'yard') {
+          g.fillStyle = '#35423b77'; g.fillRect(px, py, scale, 1);
+          if ((x + (y & 1)) % 2 === 0) g.fillRect(px, py, 1, scale);
+          g.fillStyle = '#bec5a64a'; g.fillRect(px + 2, py + 1, scale - 4, 1);
+          if (n % 11 === 0) {
+            g.fillStyle = '#424f4d'; g.fillRect(px + 12, py + 2, 13, 5);
+            g.fillStyle = '#859087';
+            for (let i = 0; i < 4; i++) g.fillRect(px + 13 + i * 3, py + 3, 1, 3);
+          }
+          if (S.terrain(x, y + 1) === 'road') {
+            g.fillStyle = '#454b43'; g.fillRect(px, py + 30, scale, 6);
+            g.fillStyle = '#c4ac69';
+            for (let i = 2; i < scale; i += 9) {
+              g.fillRect(px + i, py + 31, 4, 2); g.fillRect(px + i - 2, py + 33, 4, 2);
+            }
+          }
+        }
+        if (t === 'grass') {
+          for (let i = 0; i < 6; i++) {
+            const bits = hash(x * 7 + i, y * 3 + i);
+            const dx = px + (bits >>> 15) % 32, dy = py + (bits >>> 7) % 32;
+            g.fillStyle = '#29463163'; g.fillRect(dx, dy + 2, 4, 1);
+            g.fillStyle = i & 1 ? '#8b9a6557' : '#75915a73';
+            g.fillRect(dx + 1, dy, 1, 3); g.fillRect(dx + 3, dy + 1, 1, 2);
+          }
+        }
         if (t === 'grass' && n % 5 <= 2) {
           g.fillStyle = n % 2 ? '#a7ad6f48' : '#273e2c70';
           for (let j = 0; j < 3; j++) {
@@ -62,9 +86,12 @@
             g.fillRect(px + dx, py + dy, 2 + j % 2, 1 + j);
           }
           if (n % 37 === 0) {
-            g.fillStyle = '#253e30'; g.fillRect(px + 10, py + 17, 14, 11);
-            g.fillStyle = '#587456'; g.fillRect(px + 9, py + 12, 14, 11);
-            g.fillStyle = '#6d8863'; g.fillRect(px + 12, py + 12, 5, 3);
+            g.fillStyle = '#294331'; g.fillRect(px + 9, py + 23, 21, 4);
+            for (const [dx, dy, radius] of [[15, 18, 6], [21, 21, 5], [25, 18, 3]]) {
+              dot(g, px + dx, py + dy + 2, radius, '#314b38');
+              dot(g, px + dx - 1, py + dy, radius, '#5b7751');
+              g.fillStyle = '#809261'; g.fillRect(px + dx - 3, py + dy - 3, 4, 2);
+            }
           }
         }
         if (t === 'pines') {
@@ -270,6 +297,39 @@
     g.restore();
   }
 
+  function starterWorkshop(g, time) {
+    // A corrugated machine shed with north-facing skylights, a lit loading bay and an HVAC plant.
+    g.fillStyle = '#263634'; g.fillRect(6, 8, 96, 56);
+    g.fillStyle = '#ab7954'; g.fillRect(6, 35, 90, 25);
+    g.fillStyle = '#785840'; g.fillRect(96, 17, 5, 43);
+    for (let y = 39; y < 59; y += 5) {
+      g.fillStyle = '#8b654b'; g.fillRect(7, y, 87, 1);
+      for (let x = 10 + y % 2 * 5; x < 94; x += 12) g.fillRect(x, y - 3, 1, 3);
+    }
+    g.fillStyle = '#717e79'; g.fillRect(4, 5, 96, 31);
+    for (let x = 6; x < 99; x += 5) {
+      g.fillStyle = '#8c9690'; g.fillRect(x, 6, 1, 29);
+    }
+    for (const x of [12, 36]) {
+      g.fillStyle = '#465551'; g.fillRect(x + 2, 12, 20, 17);
+      g.fillStyle = '#c1c7aa'; g.fillRect(x, 10, 20, 14);
+      g.fillStyle = '#598395'; g.fillRect(x + 2, 12, 16, 10);
+      g.fillStyle = '#a3cdd0'; g.fillRect(x + 3, 12, 2, 9); g.fillRect(x + 9, 12, 1, 9);
+    }
+    coolingFan(g, 85, 19, true, time * 1.6);
+    g.fillStyle = '#35413d'; g.fillRect(3, 34, 97, 4);
+    for (const x of [12, 30, 73]) {
+      g.fillStyle = '#323c36'; g.fillRect(x, 42, 13, 11);
+      g.fillStyle = '#f0c47d'; g.fillRect(x + 2, 44, 4, 7);
+      g.fillStyle = '#bc935f'; g.fillRect(x + 7, 44, 4, 7);
+    }
+    g.fillStyle = '#283739'; g.fillRect(47, 41, 18, 20);
+    g.fillStyle = '#627175'; g.fillRect(49, 43, 14, 12);
+    for (let y = 45; y < 55; y += 3) { g.fillStyle = '#44545a'; g.fillRect(49, y, 14, 1); }
+    g.fillStyle = '#e8b86c'; g.fillRect(45, 39, 22, 3);
+    g.fillStyle = '#a9ab99'; g.fillRect(46, 61, 21, 3);
+  }
+
   function facility(g, b, online, time) {
     const { w, h } = S.dimensions(b.type, b.rotation);
     const x = b.x * TILE, y = b.y * TILE, width = w * TILE, height = h * TILE;
@@ -283,6 +343,13 @@
       g.strokeRect(5, 6, width - 10, height - 13);
       g.beginPath(); g.moveTo(6, 7); g.lineTo(width - 6, height - 8);
       g.moveTo(width - 6, 7); g.lineTo(6, height - 8); g.stroke();
+      // The crane trolley runs along the frame; the scaffold fills as the structure rises.
+      g.fillStyle = '#75817a'; g.fillRect(7, height - 13 - fraction * (height - 23), width - 14, fraction * (height - 23));
+      g.fillStyle = '#252f2c'; g.fillRect(6, 5, 5, height - 16);
+      g.fillStyle = '#d9a955'; g.fillRect(7, 4, 3, height - 17); g.fillRect(5, 5, width - 10, 3);
+      const hook = 12 + (width - 25) * (.5 + .45 * Math.sin(time + b.id));
+      g.fillStyle = '#c8c8ab'; g.fillRect(hook, 8, 1, height * .27);
+      g.fillStyle = '#e7ba70'; g.fillRect(hook - 2, 8 + height * .27, 5, 3);
       g.fillStyle = '#2d302a'; g.fillRect(5, height - 9, width - 10, 5);
       g.fillStyle = '#f3c476'; g.fillRect(5, height - 9, (width - 10) * fraction, 5);
       g.restore();
@@ -295,8 +362,9 @@
     g.fillStyle = edge; g.fillRect(7, 7, width - 14, 3);
     g.fillStyle = '#152828'; g.fillRect(7, height - 11, width - 14, 5);
 
-    if (b.type === 'office' && b.level > 0) {
-      renovatedOffice(g, b.level);
+    if (b.type === 'office') {
+      if (b.level > 0) renovatedOffice(g, b.level);
+      else starterWorkshop(g, time);
     } else if (b.type === 'relay') {
       // A guyed radio mast casts a narrow shadow over its concrete plinth.
       g.strokeStyle = '#263b35'; g.lineWidth = 2;
@@ -402,11 +470,11 @@
         }
         g.restore();
       } else {
-        const panes = b.type === 'office' ? 3 : 2;
+        const panes = 2;
         for (let i = 0; i < panes; i++) {
           const x = 12 + i * 15;
           g.fillStyle = '#263b3c'; g.fillRect(x, 15, 14, 27);
-          g.fillStyle = b.type === 'office' ? '#648c93' : '#8985a8'; g.fillRect(x + 1, 16, 11, 23);
+          g.fillStyle = '#8985a8'; g.fillRect(x + 1, 16, 11, 23);
           g.fillStyle = '#afccc24f'; g.fillRect(x + 2, 16, 3, 22);
           g.fillStyle = '#354e4e'; g.fillRect(x + 1, 26, 11, 2);
         }
@@ -416,11 +484,6 @@
         for (let x = 12; x < width - 12; x += 10) {
           g.fillStyle = online ? '#e1c888' : '#57635b'; g.fillRect(x, height - 10, 6, 3);
         }
-      }
-      if (b.type === 'office') {
-        g.fillStyle = '#283735'; g.fillRect(width / 2 - 9, height - 17, 18, 12);
-        g.fillStyle = edge; g.fillRect(width / 2 - 11, height - 18, 22, 4);
-        g.fillStyle = '#899283'; g.fillRect(width / 2 - 9, height - 5, 18, 2);
       }
     }
     if (b.type === 'office' && b.renovationLeft) {
@@ -468,7 +531,20 @@
     g.fillStyle = '#819191'; g.fillRect(5, 4, 26, 2);
     g.fillStyle = b.closedAt ? '#58615d' : '#406978'; g.fillRect(7, 18, 12, 9); g.fillRect(22, 17, 7, 14);
     g.fillStyle = trim; g.fillRect(3, 13, 30, 6);
-    for (let x = 4; x < 31; x += 8) { g.fillStyle = '#ece0c8'; g.fillRect(x, 13, 4, 5); }
+    if (b.interest === 'reports') {
+      // Wholesale depot with a roller door and pallets.
+      g.fillStyle = '#9da5a3'; g.fillRect(6, 17, 15, 13);
+      for (let y = 18; y < 29; y += 3) { g.fillStyle = '#566568'; g.fillRect(7, y, 13, 1); }
+      g.fillStyle = '#846348'; g.fillRect(22, 25, 10, 6);
+      g.fillStyle = '#c9aa79'; g.fillRect(23, 25, 8, 2); g.fillRect(26, 26, 2, 5);
+    } else if (b.interest === 'backup') {
+      // Archive offices have a slate mansard and a brass-framed bay window.
+      g.fillStyle = '#596875'; g.fillRect(5, 7, 26, 6);
+      for (const x of [8, 21]) { g.fillStyle = '#96afae'; g.fillRect(x, 5, 6, 5); }
+      g.fillStyle = '#d4c5a2'; g.fillRect(8, 18, 1, 9); g.fillRect(14, 18, 1, 9);
+    } else {
+      for (let x = 4; x < 31; x += 8) { g.fillStyle = '#ece0c8'; g.fillRect(x, 13, 4, 5); }
+    }
     if (b.closedAt) { g.fillStyle = '#695b4c'; g.fillRect(5, 21, 25, 4); }
     g.restore();
   }
@@ -625,6 +701,60 @@
     g.restore();
   }
 
+  const icons = new Map();
+  function equipmentIcon(type) {
+    if (!icons.has(type)) {
+      const { w, h } = S.dimensions(type);
+      const icon = document.createElement('canvas');
+      icon.width = w * TILE; icon.height = h * TILE;
+      facility(icon.getContext('2d'), { type, x: 0, y: 0, rotation: 0 }, true, 0);
+      icons.set(type, icon.toDataURL());
+    }
+    return icons.get(type);
+  }
+
+  function cable(g, source, end, color, time, flow, map) {
+    const [ax, ay] = center(source), [bx, by] = center(end);
+    const dx = bx - ax, dy = by - ay, length = Math.abs(dx) + Math.abs(dy);
+    g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, ay); g.lineTo(bx, by);
+    if (!map) {
+      g.strokeStyle = '#20332fd9'; g.lineWidth = .18; g.stroke();
+    }
+    g.strokeStyle = color; g.lineWidth = map ? .16 : .075; g.stroke();
+    if (map || !flow || !length) return;
+    for (let t = (time * 1.7 + bx * .7) % 2; t < length; t += 2) {
+      const px = ax + Math.sign(dx) * Math.min(t, Math.abs(dx));
+      const py = ay + Math.sign(dy) * Math.max(0, t - Math.abs(dx));
+      const across = t < Math.abs(dx);
+      g.fillStyle = '#e0f9c9'; g.fillRect(px - .065, py - .065, across ? .23 : .13, across ? .13 : .23);
+    }
+  }
+
+  function placementGuide(g, s, options) {
+    const { pointer, tool, placement, rotation } = options;
+    if (!pointer || !tool || !placement) return;
+    const ghost = { ...pointer, type: tool, rotation };
+    g.save();
+    if (tool === 'relay') {
+      const r = S.FIBER_REACH;
+      g.fillStyle = '#74dde328';
+      for (let dy = -r; dy <= r; dy++) {
+        const span = r - Math.abs(dy);
+        g.fillRect(pointer.x - span, pointer.y + dy, span * 2 + 1, 1);
+      }
+      if (placement.source) {
+        g.setLineDash([.16, .14]);
+        for (const shop of s.market.businesses) {
+          if (!shop.closedAt && S.distance(ghost, shop) <= r) cable(g, ghost, shop, '#90f6f4', 0, false, true);
+        }
+      }
+    }
+    if (placement.source) {
+      g.setLineDash([.2, .14]); cable(g, placement.source, ghost, '#e0f5ab', 0, false, true);
+    }
+    g.restore();
+  }
+
   function draw(canvas, s, camera, options) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
@@ -653,19 +783,15 @@
       g.setLineDash([]);
     }
     const net = options.network, time = performance.now() / 1000;
-    g.lineWidth = options.map ? Math.max(0.14, 0.8 / scale) : 0.05;
+    const machineTime = reducedMotion.matches ? 0 : time;
     for (const [a, b] of net.edges) {
-      const [ax, ay] = center(a), [bx, by] = center(b);
-      g.strokeStyle = net.grid.unpowered.has(b.id) ? '#cc9c7270' : options.map ? '#bdeaa5a0' : '#b6e4a584';
-      g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, ay); g.lineTo(bx, by); g.stroke();
-      if (!options.map && net.online.has(b.id)) {
-        const dx = bx - ax, dy = by - ay;
-        const travel = (time * 1.6 + b.id) % (Math.abs(dx) + Math.abs(dy));
-        const px = ax + Math.sign(dx) * Math.min(travel, Math.abs(dx));
-        const py = ay + Math.sign(dy) * Math.max(0, travel - Math.abs(dx));
-        g.fillStyle = '#ddf9ac'; g.fillRect(px - .07, py - .07, .14, .14);
-      }
+      cable(g, a, b, net.online.has(b.id) ? '#92bb83' : '#a78c67', machineTime, net.online.has(b.id), options.map);
     }
+    for (const shop of s.market.businesses) {
+      const relay = net.drops.get(shop.id);
+      if (shop.fiber && relay) cable(g, relay, shop, shop.fiber.delivered ? '#5ed8dc' : '#b29870', machineTime, shop.fiber.delivered, options.map);
+    }
+    if (!options.map) placementGuide(g, s, options);
 
     if (options.map) {
       for (const b of s.buildings) {
@@ -688,7 +814,7 @@
       g.scale(1 / TILE, 1 / TILE);
       for (const crane of S.Geography.cranes) dockCrane(g, crane);
       for (const b of s.buildings) {
-        facility(g, b, net.online.has(b.id), time);
+        facility(g, b, net.online.has(b.id), machineTime);
         if (options.deploying && S.isDeploymentHost(b, net.online) && S.nearBuilding(s, b)) {
           const size = S.dimensions(b.type, b.rotation);
           g.strokeStyle = '#c9ff99'; g.lineWidth = 2.5;
@@ -708,6 +834,11 @@
         const { x, y } = options.pointer;
         const tool = options.tool;
         const { w: bw, h: bh } = tool ? S.dimensions(tool, options.rotation) : { w: 1, h: 1 };
+        if (tool && options.placement?.ok) {
+          g.save(); g.globalAlpha = .62;
+          facility(g, { type: tool, x, y, rotation: options.rotation }, !!options.placement.source, 0);
+          g.restore();
+        }
         const color = options.placement?.ok === false ? '#ffac95' : '#d7f3ae';
         g.fillStyle = options.placement?.ok === false ? '#e76d5838' : '#bee39933';
         g.fillRect(x * TILE + 1, y * TILE + 1, bw * TILE - 2, bh * TILE - 2);
@@ -741,7 +872,8 @@
       for (const b of s.buildings) {
         const [bx] = center(b), screenX = bx * scale + ox, screenY = b.y * scale + oy - 4;
         if (screenX < 0 || screenX > w || screenY < 0 || screenY > h) continue;
-        const label = b.type === 'office' ? (b.level ? S.OFFICE_TIERS[b.level].name.toUpperCase() : 'OFFICE') + (b.renovationLeft ? ' · ' + b.renovationLeft + 'c' : '') : S.TYPES[b.type].name.toUpperCase() + (b.buildLeft ? ' · ' + b.buildLeft + 'c' : net.grid.unpowered.has(b.id) ? ' · NO POWER' : '');
+        const name = b.type === 'relay' ? 'RELAY' : S.TYPES[b.type].name.toUpperCase();
+        const label = b.type === 'office' ? (b.level ? S.OFFICE_TIERS[b.level].name.toUpperCase() : 'OFFICE') + (b.renovationLeft ? ' · ' + b.renovationLeft + 'c' : '') : name + (b.buildLeft ? ' · ' + b.buildLeft + 'c' : net.grid.unpowered.has(b.id) ? ' · NO POWER' : '');
         const labelWidth = g.measureText(label).width;
         g.fillStyle = '#172520df'; g.fillRect(screenX - labelWidth / 2 - 3, screenY - 10, labelWidth + 6, 13);
         g.fillStyle = b.buildLeft ? '#f3c476' : net.online.has(b.id) ? '#e9f4dd' : '#ffac95'; g.fillText(label, screenX, screenY);
@@ -756,10 +888,14 @@
           if (!ad.leads) label = 'AD RUNNING';
           else if (ad.leads.includes(b.id) && !Object.hasOwn(ad.outcomes || {}, b.id)) label = 'SALES LEAD';
         }
+        if (!b.closedAt && b.fiber) {
+          if (label === 'PROSPECT') label = 'FIBER';
+          label += !net.drops.has(b.id) ? ' · NO LINK' : ' · ' + b.fiber.delivered + '/' + b.seats;
+        } else if (s.firstSale && !b.closedAt && options.tool === 'relay') label = 'FIBER OFFER';
         const x = (b.x + .5) * scale + ox, y = b.y * scale + oy - 3;
         const width = g.measureText(label).width + 8;
         g.fillStyle = '#192522ed'; g.fillRect(x-width/2, y-10, width, 13);
-        g.fillStyle = b.closedAt ? '#c1c2b7' : b.product ? '#a1e7b4' : '#ffd0a2';
+        g.fillStyle = b.closedAt ? '#c1c2b7' : b.fiber && net.drops.has(b.id) ? '#98e7ea' : b.product ? '#a1e7b4' : '#ffd0a2';
         g.fillText(label, x, y);
       }
     }
@@ -809,5 +945,5 @@
     dot(g, s.player.x * scale + ox, s.player.y * scale + oy, 3, s.sportsCar === 'driving' ? carColor : '#f5ffe4');
   }
 
-  root.SoftwareWorld = { TILE, at, fit, draw, minimap, targetAtPointer, showSales, clearSales };
+  root.SoftwareWorld = { TILE, at, fit, draw, minimap, targetAtPointer, showSales, clearSales, equipmentIcon };
 })(globalThis);
